@@ -1,0 +1,458 @@
+
+/* =========================================
+   BEACON PANEL - MAIN CONTAINER
+========================================= */
+
+.beacon-panel {
+  position: absolute;
+  left: 20px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1000;
+
+  box-sizing: border-box;
+
+  width: 380px;
+  height: max(55%, 320px);
+  min-height: 0;
+  max-height: calc(100dvh - 100px);
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  background: #171B22 !important;
+  color: #FFFFFF;
+
+  border: 1px solid #343B46;
+  border-radius: 12px !important;
+
+  box-shadow:
+    0 12px 35px rgba(0, 0, 0, 0.4),
+    0 2px 8px rgba(0, 0, 0, 0.2);
+
+  /* Override MUI Paper's default transition */
+  transition:
+    width 500ms ease-in-out,
+    height 500ms ease-in-out,
+    border-radius 400ms ease-in-out,
+    box-shadow 400ms ease-in-out !important;
+}
+
+/* =========================================
+   PANEL HEADER
+========================================= */
+
+.beacon-panel__header {
+  position: relative;
+  flex-shrink: 0;
+
+  min-height: 76px;
+  padding: 12px 14px 12px 18px;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  background: linear-gradient(
+    110deg,
+    #202630 0%,
+    #191E27 100%
+  );
+
+  transition:
+    min-height 350ms ease-in-out,
+    padding 350ms ease-in-out,
+    background 350ms ease;
+}
+
+/* =========================================
+   EXPANDED HEADING
+========================================= */
+
+.beacon-panel__expanded-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.beacon-panel__title {
+  color: #F2CD58 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: 1.2px !important;
+}
+
+.beacon-panel__subtitle {
+  color: #A0A7B4 !important;
+  font-size: 11px !important;
+  letter-spacing: 0.2px;
+}
+
+/* =========================================
+   COLLAPSED HEADING
+========================================= */
+
+.beacon-panel__collapsed-heading {
+  display: none;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.beacon-panel__collapsed-icon {
+  flex-shrink: 0;
+  color: #F2CD58 !important;
+  font-size: 25px !important;
+
+  filter: drop-shadow(
+    0 0 5px rgba(242, 205, 88, 0.3)
+  );
+}
+
+.beacon-panel__collapsed-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.beacon-panel__collapsed-title {
+  color: #F2CD58 !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 1.2px !important;
+  white-space: nowrap;
+}
+
+.beacon-panel__collapsed-count {
+  color: #A0A7B4 !important;
+  font-size: 10px !important;
+  white-space: nowrap;
+}
+
+/* =========================================
+   EXPAND / COLLAPSE BUTTON
+========================================= */
+
+.beacon-panel__toggle {
+  flex-shrink: 0;
+
+  width: 34px;
+  height: 34px;
+
+  color: #A0A7B4 !important;
+
+  border: 1px solid #414A58 !important;
+  border-radius: 8px !important;
+
+  background: rgba(255, 255, 255, 0.025) !important;
+
+  transition:
+    color 250ms ease,
+    background 250ms ease,
+    border-color 250ms ease,
+    box-shadow 250ms ease !important;
+}
+
+.beacon-panel__toggle:hover {
+  color: #F2CD58 !important;
+  background: rgba(242, 205, 88, 0.1) !important;
+  border-color: #F2CD58 !important;
+
+  box-shadow:
+    0 0 10px rgba(242, 205, 88, 0.12);
+}
+
+/* =========================================
+   PANEL CONTENT
+========================================= */
+
+.beacon-panel__content {
+  flex: 1;
+  min-height: 0;
+
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+
+  transition:
+    opacity 250ms ease,
+    transform 350ms ease,
+    visibility 0ms linear;
+}
+
+.beacon-panel__divider {
+  flex-shrink: 0;
+  border-color: #343B46 !important;
+}
+
+.beacon-panel__filters {
+  flex-shrink: 0;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  padding: 14px 16px;
+}
+
+.beacon-panel__hierarchy-heading {
+  flex-shrink: 0;
+  padding: 12px 16px 5px;
+}
+
+.beacon-panel__section-title {
+  color: #A0A7B4 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 1.2px !important;
+}
+
+/* =========================================
+   TEAM HEADING
+========================================= */
+
+.beacon-panel__team-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 12px 16px;
+
+  background: #202630;
+  border-top: 1px solid #343B46;
+}
+
+.beacon-panel__team-icon {
+  color: #8BB9F2 !important;
+  font-size: 19px !important;
+}
+
+.beacon-panel__team-name {
+  color: #8BB9F2 !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.8px !important;
+}
+
+.beacon-panel__group-count {
+  color: #A0A7B4 !important;
+  font-size: 11px !important;
+}
+
+/* =========================================
+   SATELLITE HEADING
+========================================= */
+
+.beacon-panel__satellite-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  padding: 10px 16px 10px 32px;
+  border-bottom: 1px solid #2B323D;
+}
+
+.beacon-panel__satellite-icon {
+  color: #B69BF5 !important;
+  font-size: 16px !important;
+}
+
+.beacon-panel__satellite-name {
+  color: #B69BF5 !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.5px !important;
+}
+
+/* =========================================
+   BEACON ROWS
+========================================= */
+
+.beacon-panel__beacon-row {
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    transform 200ms ease !important;
+}
+
+.beacon-panel__beacon-row:hover {
+  transform: translateX(2px);
+}
+
+/* =========================================
+   SCROLLABLE LIST
+========================================= */
+
+.beacon-panel__list-container {
+  flex: 1;
+  min-height: 0;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  padding-bottom: 8px;
+
+  scrollbar-width: thin;
+  scrollbar-color: #59616D #171B22;
+}
+
+.beacon-panel__list-container::-webkit-scrollbar {
+  width: 6px;
+}
+
+.beacon-panel__list-container::-webkit-scrollbar-track {
+  background: #171B22;
+  border-radius: 10px;
+}
+
+.beacon-panel__list-container::-webkit-scrollbar-thumb {
+  background: #59616D;
+  border: 1px solid #171B22;
+  border-radius: 10px;
+  transition: background 200ms ease;
+}
+
+.beacon-panel__list-container::-webkit-scrollbar-thumb:hover {
+  background: #F2CD58;
+}
+
+/* =========================================
+   LOADING / EMPTY / ERROR STATES
+========================================= */
+
+.beacon-panel__message {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 28px 16px;
+}
+
+.beacon-panel__error {
+  display: block;
+  padding: 20px 16px;
+
+  color: #F08080 !important;
+  font-size: 13px !important;
+}
+
+.beacon-panel__empty {
+  display: block;
+  padding: 20px 16px;
+
+  color: #A0A7B4 !important;
+  font-size: 13px !important;
+}
+
+/* =========================================
+   COLLAPSED PANEL
+========================================= */
+
+.beacon-panel--collapsed {
+  width: 174px;
+  height: 62px;
+  min-height: 0;
+
+  border-radius: 12px !important;
+
+  box-shadow:
+    0 8px 25px rgba(0, 0, 0, 0.4),
+    0 0 12px rgba(242, 205, 88, 0.06);
+}
+
+/* =========================================
+   COLLAPSED HEADER
+========================================= */
+
+.beacon-panel--collapsed .beacon-panel__header {
+  min-height: 60px;
+  height: 60px;
+
+  padding: 8px 10px;
+
+  justify-content: space-between;
+  gap: 8px;
+
+  background: linear-gradient(
+    110deg,
+    #252D38 0%,
+    #191E27 100%
+  );
+}
+
+/* Hide expanded heading */
+
+.beacon-panel--collapsed .beacon-panel__expanded-heading {
+  display: none;
+}
+
+/* Show collapsed heading */
+
+.beacon-panel--collapsed .beacon-panel__collapsed-heading {
+  display: flex;
+  align-items: center;
+}
+
+/* =========================================
+   COLLAPSED CONTENT
+========================================= */
+
+.beacon-panel--collapsed .beacon-panel__content {
+  opacity: 0;
+  transform: translateY(-8px);
+
+  pointer-events: none;
+  visibility: hidden;
+
+  transition:
+    opacity 200ms ease,
+    transform 250ms ease,
+    visibility 0ms linear 250ms;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 600px) {
+  .beacon-panel {
+    left: 12px;
+    width: calc(100vw - 24px);
+
+    height: max(55%, 320px);
+    max-height: calc(100dvh - 100px);
+  }
+
+  .beacon-panel--collapsed {
+    width: 174px;
+    height: 62px;
+    min-height: 0;
+  }
+}
+
+
+/* Indicates that a collapsed or expanded group
+   contains the currently selected Beacon. */
+
+.beacon-panel__heading--selected {
+  background-color: rgba(242, 205, 88, 0.1);
+  border-left: 3px solid #F2CD58;
+}
+
+/* Small yellow indicator beside the group count. */
+
+.beacon-panel__selection-indicator {
+  width: 8px;
+  height: 8px;
+  min-width: 8px;
+  border-radius: 50%;
+  background-color: #F2CD58;
+  box-shadow: 0 0 7px rgba(242, 205, 88, 0.55);
+  margin-right: 8px;
+}
