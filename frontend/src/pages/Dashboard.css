@@ -17,6 +17,10 @@
   background-color: #111318;
 }
 
+.dashboard--selected {
+  background-color: #111318;
+}
+
 /* =========================================
    MAP
 ========================================= */
@@ -29,63 +33,45 @@
   overflow: hidden;
 
   transition:
-    top 600ms ease,
-    left 600ms ease,
-    width 600ms ease,
-    height 600ms ease !important;
+    top 300ms ease,
+    left 300ms ease,
+    width 300ms ease,
+    height 300ms ease !important;
 }
 
 /* =========================================
-   BEACON PANEL BASE TRANSITION
+   PANEL TRANSITIONS
 ========================================= */
-
-/*
-  Keep the transition on the base panel too.
-  This allows the Beacon panel to animate back
-  to its original position when studio mode ends.
-*/
 
 .dashboard .beacon-panel {
   transition:
-    top 600ms ease,
-    bottom 600ms ease,
-    left 600ms ease,
-    right 600ms ease,
-    width 600ms ease,
-    height 600ms ease,
-    min-height 600ms ease,
-    max-height 600ms ease,
-    transform 600ms ease !important;
+    top 300ms ease,
+    bottom 300ms ease,
+    left 300ms ease,
+    right 300ms ease,
+    width 300ms ease,
+    height 300ms ease,
+    transform 300ms ease !important;
 }
 
 /* =========================================
-   STUDIO LAYOUT
+   MAP — SELECTED STUDIO LAYOUT
 ========================================= */
-
-.dashboard--selected {
-  background-color: #111318;
-}
-
-/* Map: upper-left */
 
 .dashboard--selected .dashboard__map {
   top: 0;
   left: 0;
 
-  width: 72%;
-  height: 53%;
+  width: calc(100% - var(--studio-mission-width, 20%));
+  height: var(--studio-map-height, 53%);
 
   border: none;
   border-radius: 0;
-
-  transition:
-    top 600ms ease,
-    left 600ms ease,
-    width 600ms ease,
-    height 600ms ease !important;
 }
 
-/* Mission Control: right side */
+/* =========================================
+   MISSION CONTROL — PANEL B
+========================================= */
 
 .dashboard--selected .dashboard__mission {
   position: absolute;
@@ -94,30 +80,32 @@
   right: 0;
   bottom: 0;
 
-  width: 28%;
+  width: var(--studio-mission-width, 20%);
 
   z-index: 10;
 
   border-radius: 0;
 
   transition:
-    width 600ms ease,
-    height 600ms ease !important;
+    width 300ms ease !important;
 }
 
-/* Beacon panel: lower-left */
+/* =========================================
+   BEACON PANEL — LEFT SIDE OF PANEL A
+========================================= */
 
 .dashboard--selected .beacon-panel {
   position: absolute !important;
 
-  top: 53% !important;
+  top: var(--studio-map-height, 53%) !important;
   bottom: 0 !important;
   left: 0 !important;
 
   transform: none !important;
 
-  width: 28% !important;
-  height: 47% !important;
+  width: var(--studio-beacon-width, 22%) !important;
+  height: calc(100% - var(--studio-map-height, 53%)) !important;
+
   min-height: 0 !important;
   max-height: none !important;
 
@@ -125,43 +113,39 @@
 
   border-radius: 0 !important;
   box-shadow: none !important;
-
-  transition:
-    top 600ms ease,
-    bottom 600ms ease,
-    left 600ms ease,
-    right 600ms ease,
-    width 600ms ease,
-    height 600ms ease,
-    min-height 600ms ease,
-    max-height 600ms ease,
-    transform 600ms ease !important;
 }
 
-/* Telemetry panel: lower-centre */
+/* =========================================
+   TELEMETRY PANEL — RIGHT SIDE OF PANEL A
+========================================= */
 
 .dashboard--selected .dashboard__telemetry {
   position: absolute;
 
-  top: 53%;
-  left: 28%;
+  top: var(--studio-map-height, 53%);
+  left: var(--studio-beacon-width, 22%);
 
-  width: 44%;
-  height: 47%;
+  width: calc(
+    100% -
+    var(--studio-beacon-width, 22%) -
+    var(--studio-mission-width, 20%)
+  );
+
+  height: calc(100% - var(--studio-map-height, 53%));
 
   z-index: 10;
 
   border-radius: 0;
 
   transition:
-    top 600ms ease,
-    left 600ms ease,
-    width 600ms ease,
-    height 600ms ease !important;
+    top 300ms ease,
+    left 300ms ease,
+    width 300ms ease,
+    height 300ms ease !important;
 }
 
 /* =========================================
-   REMOVE FLOATING-CARD APPEARANCE
+   REMOVE FLOATING CARD APPEARANCE
 ========================================= */
 
 .dashboard--selected .mission-panel,
@@ -172,30 +156,308 @@
 }
 
 /* =========================================
+   RESIZE HANDLES
+========================================= */
+
+.dashboard__resize-handle {
+  position: absolute;
+  z-index: 30;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  background: transparent;
+
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+
+  transition: background 150ms ease;
+}
+
+/* -----------------------------------------
+   PANEL A — HORIZONTAL HANDLE
+   Adjusts bottom panel height.
+----------------------------------------- */
+
+.dashboard__resize-handle--horizontal {
+  top: calc(var(--studio-map-height, 53%) - 5px);
+  left: 0;
+
+  width: calc(100% - var(--studio-mission-width, 20%));
+  height: 10px;
+
+  cursor: ns-resize;
+}
+
+.dashboard__resize-handle--horizontal span {
+  width: 48px;
+  height: 4px;
+
+  border-radius: 4px;
+
+  background: rgba(242, 205, 88, 0.55);
+
+  transition:
+    width 150ms ease,
+    background 150ms ease;
+}
+
+/* -----------------------------------------
+   PANEL C — BEACON / TELEMETRY HANDLE
+   Adjusts their relative widths.
+----------------------------------------- */
+
+.dashboard__resize-handle--beacon {
+  top: var(--studio-map-height, 53%);
+  left: calc(var(--studio-beacon-width, 22%) - 5px);
+
+  width: 10px;
+  height: calc(100% - var(--studio-map-height, 53%));
+
+  cursor: ew-resize;
+}
+
+/* -----------------------------------------
+   PANEL B — MISSION CONTROL HANDLE
+   Adjusts Mission Control width.
+----------------------------------------- */
+
+.dashboard__resize-handle--mission {
+  top: 0;
+  left: calc(100% - var(--studio-mission-width, 20%) - 5px);
+
+  width: 10px;
+  height: 100%;
+
+  cursor: ew-resize;
+}
+
+/* Vertical handle indicator */
+
+.dashboard__resize-handle--vertical span {
+  width: 4px;
+  height: 48px;
+
+  border-radius: 4px;
+
+  background: rgba(242, 205, 88, 0.55);
+
+  transition:
+    height 150ms ease,
+    background 150ms ease;
+}
+
+/* Hover feedback */
+
+.dashboard__resize-handle:hover {
+  background: rgba(242, 205, 88, 0.08);
+}
+
+.dashboard__resize-handle:hover span {
+  background: #F2CD58;
+}
+
+.dashboard__resize-handle--horizontal:hover span {
+  width: 70px;
+}
+
+.dashboard__resize-handle--vertical:hover span {
+  height: 70px;
+}
+
+/* =========================================
+   ACTIVE RESIZING
+========================================= */
+
+.dashboard--resizing {
+  cursor: grabbing;
+}
+
+.dashboard--resizing,
+.dashboard--resizing * {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+.dashboard--resizing .dashboard__map {
+  pointer-events: none;
+}
+
+.dashboard--resizing .dashboard__map,
+.dashboard--resizing .beacon-panel,
+.dashboard--resizing .dashboard__mission,
+.dashboard--resizing .dashboard__telemetry {
+  transition: none !important;
+}
+
+.dashboard--resizing .dashboard__resize-handle span {
+  background: #F2CD58;
+}
+
+/* =========================================
+   COLLAPSE PANEL A
+========================================= */
+
+.dashboard--panel-a-collapsed .dashboard__map {
+  height: 100% !important;
+}
+
+.dashboard--panel-a-collapsed .beacon-panel,
+.dashboard--panel-a-collapsed .dashboard__telemetry {
+  display: none !important;
+}
+
+.dashboard--panel-a-collapsed .dashboard__resize-handle--horizontal,
+.dashboard--panel-a-collapsed .dashboard__resize-handle--beacon {
+  display: none;
+}
+
+/* =========================================
+   COLLAPSE PANEL B
+========================================= */
+
+.dashboard--panel-b-collapsed .dashboard__mission {
+  display: none !important;
+}
+
+/* Map takes the full dashboard width. */
+
+.dashboard--panel-b-collapsed .dashboard__map {
+  width: 100% !important;
+}
+
+/* =========================================
+   COLLAPSE PANEL B — TELEMETRY EXPANSION
+========================================= */
+
+.dashboard--selected.dashboard--panel-b-collapsed
+.dashboard__telemetry {
+  left: var(--studio-beacon-width, 22%) !important;
+  right: 0 !important;
+
+  width: calc(
+    100% - var(--studio-beacon-width, 22%)
+  ) !important;
+
+  max-width: none !important;
+}
+
+/* Hide Mission Control resize handle. */
+
+.dashboard--panel-b-collapsed .dashboard__resize-handle--mission {
+  display: none;
+}
+
+/* =========================================
+   RESTORE BUTTONS
+========================================= */
+
+.dashboard__restore {
+  position: absolute;
+  z-index: 40;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+
+  padding: 10px 15px;
+
+  border: 1px solid rgba(242, 205, 88, 0.5);
+  border-radius: 6px;
+
+  background: rgba(23, 27, 34, 0.96);
+
+  color: #F2CD58;
+
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+
+  white-space: nowrap;
+
+  cursor: pointer;
+
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    transform 150ms ease;
+}
+
+.dashboard__restore:hover {
+  background: #292F39;
+  border-color: #F2CD58;
+}
+
+/* Panel A restore — bottom centre */
+
+.dashboard__restore--a {
+  bottom: 14px;
+  left: 50%;
+
+  transform: translateX(-50%);
+}
+
+.dashboard__restore--a:hover {
+  transform: translateX(-50%) translateY(-1px);
+}
+
+/* Panel B restore — horizontal button on right */
+
+.dashboard__restore--b {
+  top: 50%;
+  right: 12px;
+
+  transform: translateY(-50%);
+}
+
+.dashboard__restore--b:hover {
+  transform: translateY(-50%) translateX(-1px);
+}
+
+.dashboard__restore span {
+  font-size: 18px;
+  line-height: 12px;
+}
+
+/* =========================================
    RESPONSIVE
 ========================================= */
 
 @media (max-width: 900px) {
   .dashboard--selected .dashboard__map {
-    width: 65%;
-    height: 50%;
-  }
-
-  .dashboard--selected .dashboard__mission {
-    width: 35%;
+    width: calc(100% - var(--studio-mission-width, 35%));
   }
 
   .dashboard--selected .beacon-panel {
-    top: 50% !important;
-    width: 35% !important;
-    height: 50% !important;
+    width: var(--studio-beacon-width, 22%) !important;
   }
 
   .dashboard--selected .dashboard__telemetry {
-    top: 50%;
-    left: 35%;
+    left: var(--studio-beacon-width, 22%);
 
-    width: 30%;
-    height: 50%;
+    width: calc(
+      100% -
+      var(--studio-beacon-width, 22%) -
+      var(--studio-mission-width, 35%)
+    );
+  }
+
+  /* Preserve full telemetry expansion on smaller screens. */
+
+  .dashboard--selected.dashboard--panel-b-collapsed
+  .dashboard__map {
+    width: 100% !important;
+  }
+
+  .dashboard--selected.dashboard--panel-b-collapsed
+  .dashboard__telemetry {
+    left: var(--studio-beacon-width, 22%) !important;
+
+    width: calc(
+      100% - var(--studio-beacon-width, 22%)
+    ) !important;
   }
 }
