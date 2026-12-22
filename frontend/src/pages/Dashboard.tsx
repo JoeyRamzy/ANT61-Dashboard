@@ -3,11 +3,15 @@ import { useEffect, useMemo, useState } from 'react';
 
 import WorldMap from '../components/WorldMap';
 import BeaconPanel from '../components/BeaconPanel';
+import TelemetryPanel from '../components/TelemetryPanel';
+import MissionControlPanel from '../components/MissionControlPanel';
 
 import {
   getBeaconLocations,
   type Beacon,
 } from '../api/telemetry';
+
+import './Dashboard.css';
 
 const ALL_FILTER = 'all';
 const UNASSIGNED_FILTER = '__unassigned__';
@@ -24,12 +28,13 @@ function Dashboard() {
   const [teamFilter, setTeamFilter] = useState(ALL_FILTER);
   const [satelliteFilter, setSatelliteFilter] = useState(ALL_FILTER);
 
+  const [hideOtherBeacons, setHideOtherBeacons] =
+    useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  /**
-   * Fetch Beacon locations from the backend.
-   */
+  // Fetch Beacon locations.
   useEffect(() => {
     async function fetchBeacons() {
       try {
@@ -53,9 +58,7 @@ function Dashboard() {
     fetchBeacons();
   }, []);
 
-  /**
-   * Apply Team and Satellite filters.
-   */
+  // Apply Team and Satellite filters.
   const filteredBeacons = useMemo(() => {
     return beacons.filter((beacon) => {
       const matchesTeam =
@@ -74,32 +77,54 @@ function Dashboard() {
     });
   }, [beacons, teamFilter, satelliteFilter]);
 
-  /**
-   * Toggle Beacon selection.
-   *
-   * Clicking the currently selected Beacon deselects it.
-   * Clicking a different Beacon selects the new one.
-   */
+  // Determine which Beacons should appear on the map.
+  const mapBeacons = useMemo(() => {
+    if (!hideOtherBeacons || !selectedBeaconUid) {
+      return filteredBeacons;
+    }
+
+    return filteredBeacons.filter(
+      (beacon) => beacon.uid === selectedBeaconUid
+    );
+  }, [
+    filteredBeacons,
+    hideOtherBeacons,
+    selectedBeaconUid,
+  ]);
+
+  // Get the complete selected Beacon object.
+  const selectedBeacon = useMemo(
+    () =>
+      beacons.find(
+        (beacon) => beacon.uid === selectedBeaconUid
+      ) ?? null,
+    [beacons, selectedBeaconUid]
+  );
+
+  const isBeaconSelected = selectedBeacon !== null;
+
+  // Toggle Beacon selection.
   const handleSelectBeacon = (uid: string) => {
     setSelectedBeaconUid((currentUid) =>
       currentUid === uid ? null : uid
     );
   };
 
-  /**
-   * Clear the current selection and hover.
-   *
-   * Used when clicking the map background.
-   */
+  // Return to the original map view.
   const handleClearSelection = () => {
     setSelectedBeaconUid(null);
     setHoveredBeaconUid(null);
+    setHideOtherBeacons(false);
   };
 
-  /**
-   * Clear selection and hover if a Beacon
-   * is removed from the filtered results.
-   */
+  // Reset the switch when no Beacon is selected.
+  useEffect(() => {
+    if (!selectedBeaconUid) {
+      setHideOtherBeacons(false);
+    }
+  }, [selectedBeaconUid]);
+
+  // Clear selection and hover if a Beacon is filtered out.
   useEffect(() => {
     if (
       selectedBeaconUid &&
@@ -126,29 +151,23 @@ function Dashboard() {
 
   return (
     <div
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: 'calc(100dvh - 72px)',
-        maxHeight: 'calc(100dvh - 72px)',
-        minHeight: 0,
-        overflow: 'hidden',
-        margin: 0,
-        padding: 0,
-        backgroundColor: '#111318',
-      }}
+      className={`dashboard ${
+        isBeaconSelected ? 'dashboard--selected' : ''
+      }`}
     >
-      {/* World map */}
-      <WorldMap
-        beacons={filteredBeacons}
-        selectedBeaconUid={selectedBeaconUid}
-        hoveredBeaconUid={hoveredBeaconUid}
-        onSelectBeacon={handleSelectBeacon}
-        onHoverBeacon={setHoveredBeaconUid}
-        onClearSelection={handleClearSelection}
-      />
+      {/* Map */}
+      <div className="dashboard__map">
+        <WorldMap
+          beacons={mapBeacons}
+          selectedBeaconUid={selectedBeaconUid}
+          hoveredBeaconUid={hoveredBeaconUid}
+          onSelectBeacon={handleSelectBeacon}
+          onHoverBeacon={setHoveredBeaconUid}
+          onClearSelection={handleClearSelection}
+        />
+      </div>
 
-      {/* Beacon control panel */}
+      {/* Beacon selection panel */}
       <BeaconPanel
         beacons={beacons}
         filteredBeacons={filteredBeacons}
@@ -160,9 +179,22 @@ function Dashboard() {
         onSatelliteFilterChange={setSatelliteFilter}
         onSelectBeacon={handleSelectBeacon}
         onHoverBeacon={setHoveredBeaconUid}
+        onClearSelection={handleClearSelection}
+        hideOtherBeacons={hideOtherBeacons}
+        onHideOtherBeaconsChange={setHideOtherBeacons}
         loading={loading}
         error={error}
       />
+
+      {/* Beacon and Satellite information */}
+      {selectedBeacon && (
+        <TelemetryPanel beacon={selectedBeacon} />
+      )}
+
+      {/* Mission Control */}
+      {selectedBeacon && (
+        <MissionControlPanel beacon={selectedBeacon} />
+      )}
     </div>
   );
 }

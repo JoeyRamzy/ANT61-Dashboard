@@ -156,6 +156,43 @@
     box-shadow 250ms ease !important;
 }
 
+
+/* =========================================
+   BACK TO MAP BUTTON
+========================================= */
+
+.beacon-panel__back {
+  flex-shrink: 0;
+  min-width: 0 !important;
+  padding: 6px 12px !important;
+
+  color: #A0A7B4 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.3px !important;
+  text-transform: none !important;
+  white-space: nowrap !important;
+
+  border: 1px solid #414A58 !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.025) !important;
+
+  transition:
+    color 250ms ease,
+    background 250ms ease,
+    border-color 250ms ease,
+    box-shadow 250ms ease !important;
+}
+
+.beacon-panel__back:hover {
+  color: #F2CD58 !important;
+  background: rgba(242, 205, 88, 0.1) !important;
+  border-color: #F2CD58 !important;
+
+  box-shadow:
+    0 0 10px rgba(242, 205, 88, 0.12);
+}
+
 .beacon-panel__toggle:hover {
   color: #F2CD58 !important;
   background: rgba(242, 205, 88, 0.1) !important;

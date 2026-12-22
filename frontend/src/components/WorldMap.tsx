@@ -5,12 +5,9 @@ import {
   MapContainer,
   TileLayer,
   Marker,
-  Popup,
   useMap,
   useMapEvents,
 } from 'react-leaflet';
-
-import type { Marker as LeafletMarker } from 'leaflet';
 
 import { divIcon } from 'leaflet';
 import { renderToString } from 'react-dom/server';
@@ -21,6 +18,7 @@ import type { Beacon } from '../api/telemetry';
 import './WorldMap.css';
 
 const YELLOW = 'rgb(242, 205, 88)';
+const MAP_LAYOUT_TRANSITION_MS = 650;
 
 interface WorldMapProps {
   beacons: Beacon[];
@@ -33,48 +31,128 @@ interface WorldMapProps {
 
 /**
  * Dynamically adjusts the minimum map zoom
- * according to the map container's height.
+ * according to the map container's available height.
  */
 function ResponsiveMapZoom() {
   const map = useMap();
 
+  const previousMinimumZoom = useRef<number | null>(null);
+
   useEffect(() => {
+    let resizeTimeout: ReturnType<typeof setTimeout>;
+
     const updateMinimumZoom = () => {
+      map.invalidateSize({ pan: false });
+
       const mapHeight = map.getSize().y;
 
       if (mapHeight <= 0) return;
 
-      // At zoom level 0, Leaflet's world map is 256px high.
+      // At zoom 0, the projected world map is 256px high.
       const requiredZoom = Math.log2(mapHeight / 256);
 
-      // Keep the minimum zoom at 2 or higher.
-      const minimumZoom = Math.max(2, requiredZoom);
+      const minimumZoom = Math.max(0, requiredZoom);
+
+      const currentZoom = map.getZoom();
+      const previousMinimum = previousMinimumZoom.current;
 
       map.setMinZoom(minimumZoom);
 
-      // Prevent the map from remaining zoomed out
-      // beyond the newly calculated minimum.
-      if (map.getZoom() < minimumZoom) {
-        map.setZoom(minimumZoom);
+      if (previousMinimum === null) {
+        map.setZoom(minimumZoom, { animate: false });
+      } else if (
+        currentZoom <= previousMinimum + 0.05
+      ) {
+        map.setZoom(minimumZoom, { animate: false });
+      } else if (currentZoom < minimumZoom) {
+        map.setZoom(minimumZoom, { animate: false });
       }
 
-      map.invalidateSize();
+      previousMinimumZoom.current = minimumZoom;
     };
 
-    // Calculate the initial minimum zoom.
+    const handleResize = () => {
+      clearTimeout(resizeTimeout);
+
+      resizeTimeout = setTimeout(updateMinimumZoom, 100);
+    };
+
     updateMinimumZoom();
 
-    // Watch for changes to the map container size.
-    const resizeObserver = new ResizeObserver(() => {
-      updateMinimumZoom();
-    });
+    const resizeObserver = new ResizeObserver(handleResize);
 
     resizeObserver.observe(map.getContainer());
 
+    window.addEventListener('resize', handleResize);
+
     return () => {
+      clearTimeout(resizeTimeout);
       resizeObserver.disconnect();
+      window.removeEventListener('resize', handleResize);
     };
   }, [map]);
+
+  return null;
+}
+
+/**
+ * Centres the selected Beacon after the map layout
+ * has finished transitioning to its new dimensions.
+ */
+function SelectedBeaconFocus({
+  beacons,
+  selectedBeaconUid,
+}: {
+  beacons: Beacon[];
+  selectedBeaconUid: string | null;
+}) {
+  const map = useMap();
+
+  const selectedBeacon = beacons.find(
+    (beacon) => beacon.uid === selectedBeaconUid
+  );
+
+  const latitude =
+    selectedBeacon?.location?.location_latitude ?? null;
+
+  const longitude =
+    selectedBeacon?.location?.location_longitude ?? null;
+
+  useEffect(() => {
+    if (
+      !selectedBeaconUid ||
+      latitude === null ||
+      longitude === null
+    ) {
+      return;
+    }
+
+    const target: [number, number] = [
+      latitude,
+      longitude,
+    ];
+
+    // Wait for the dashboard's map resize transition to finish.
+    const focusTimeout = setTimeout(() => {
+      // Make Leaflet recalculate the final map dimensions.
+      map.invalidateSize({ pan: false });
+
+      // Centre the selected Beacon using the final map dimensions.
+      map.setView(target, map.getZoom(), {
+        animate: true,
+        duration: 0.6,
+      });
+    }, MAP_LAYOUT_TRANSITION_MS);
+
+    return () => {
+      clearTimeout(focusTimeout);
+    };
+  }, [
+    map,
+    selectedBeaconUid,
+    latitude,
+    longitude,
+  ]);
 
   return null;
 }
@@ -96,10 +174,10 @@ function MapBackgroundClick({
 
       if (!(target instanceof Element)) return;
 
-      // Ignore clicks on markers, popups and map controls.
+      // Ignore clicks on markers and map controls.
       if (
         target.closest(
-          '.leaflet-marker-icon, .leaflet-popup, .leaflet-control'
+          '.leaflet-marker-icon, .leaflet-control'
         )
       ) {
         return;
@@ -149,7 +227,6 @@ function createBeaconIcon(
     html: iconHTML,
     iconSize: [100, 58],
     iconAnchor: [50, 16],
-    popupAnchor: [0, -16],
   });
 }
 
@@ -164,38 +241,15 @@ function WorldMap({
   onHoverBeacon,
   onClearSelection,
 }: WorldMapProps) {
-  // Store references to the actual Leaflet markers.
-  const markerRefs = useRef<
-    Record<string, LeafletMarker | null>
-  >({});
-
   // Determine which Beacon should be highlighted.
   const activeBeaconUid =
     hoveredBeaconUid ?? selectedBeaconUid;
-
-  /**
-   * Synchronise the selected Beacon with its popup.
-   *
-   * Selecting a Beacon opens its popup.
-   * Deselecting a Beacon closes its popup.
-   */
-  useEffect(() => {
-    // Close all previously selected marker popups.
-    Object.values(markerRefs.current).forEach((marker) => {
-      marker?.closePopup();
-    });
-
-    // Open the popup for the newly selected Beacon.
-    if (selectedBeaconUid) {
-      markerRefs.current[selectedBeaconUid]?.openPopup();
-    }
-  }, [selectedBeaconUid]);
 
   return (
     <MapContainer
       center={[0, 0]}
       zoom={2}
-      minZoom={2}
+      minZoom={0}
       maxZoom={5}
       zoomSnap={0.1}
       zoomControl={true}
@@ -212,6 +266,12 @@ function WorldMap({
     >
       {/* Responsive zoom controller */}
       <ResponsiveMapZoom />
+
+      {/* Centre the selected Beacon after resizing */}
+      <SelectedBeaconFocus
+        beacons={beacons}
+        selectedBeaconUid={selectedBeaconUid}
+      />
 
       {/* Detect clicks on the map background */}
       <MapBackgroundClick
@@ -247,27 +307,15 @@ function WorldMap({
         return (
           <Marker
             key={beacon.uid}
-
-            // Save the Leaflet marker reference.
-            ref={(marker) => {
-              if (marker) {
-                markerRefs.current[beacon.uid] = marker;
-              } else {
-                delete markerRefs.current[beacon.uid];
-              }
-            }}
-
             position={[
               beacon.location.location_latitude,
               beacon.location.location_longitude,
             ]}
-
             icon={createBeaconIcon(
               beaconName,
               isHovered,
               isDimmed
             )}
-
             eventHandlers={{
               mouseover: () => {
                 onHoverBeacon(beacon.uid);
@@ -278,40 +326,10 @@ function WorldMap({
               },
 
               click: () => {
-                // Dashboard handles selection and deselection.
                 onSelectBeacon(beacon.uid);
               },
             }}
-          >
-            <Popup>
-              <strong>{beaconName}</strong>
-              <br />
-
-              Status: {beacon.status}
-              <br />
-
-              Latitude:{' '}
-              {beacon.location.location_latitude}
-              <br />
-
-              Longitude:{' '}
-              {beacon.location.location_longitude}
-              <br />
-
-              Altitude:{' '}
-              {beacon.location.location_altitude ?? 'N/A'} m
-              <br />
-
-              Last location update:{' '}
-              {new Date(
-                beacon.location.location_timestamp
-              ).toLocaleString()}
-              <br />
-
-              Satellite assignment:{' '}
-              {beacon.satellite_uid || 'Unassigned'}
-            </Popup>
-          </Marker>
+          />
         );
       })}
     </MapContainer>

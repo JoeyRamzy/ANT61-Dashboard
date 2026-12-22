@@ -1,8 +1,9 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import {
   Box,
+  Button,
   Paper,
   Typography,
   FormControl,
@@ -16,6 +17,8 @@ import {
   Divider,
   CircularProgress,
   Collapse,
+  FormControlLabel,
+  Switch,
 } from '@mui/material';
 
 import type { SelectChangeEvent } from '@mui/material/Select';
@@ -48,6 +51,10 @@ interface BeaconPanelProps {
 
   onSelectBeacon: (uid: string) => void;
   onHoverBeacon: (uid: string | null) => void;
+  onClearSelection: () => void;
+
+  hideOtherBeacons: boolean;
+  onHideOtherBeaconsChange: (checked: boolean) => void;
 
   loading: boolean;
   error: string | null;
@@ -68,6 +75,9 @@ function BeaconPanel({
   onSatelliteFilterChange,
   onSelectBeacon,
   onHoverBeacon,
+  onClearSelection,
+  hideOtherBeacons,
+  onHideOtherBeaconsChange,
   loading,
   error,
 }: BeaconPanelProps) {
@@ -87,11 +97,19 @@ function BeaconPanel({
   const accentYellow = '#F2CD58';
   const mutedText = '#A0A7B4';
 
-  // Find the selected Beacon using ALL Beacons,
-  // rather than only the currently filtered Beacons.
+  const isBeaconSelected = selectedBeaconUid !== null;
+
+  // Find the selected Beacon using ALL Beacons.
   const selectedBeacon = beacons.find(
     (beacon) => beacon.uid === selectedBeaconUid
   );
+
+  // Automatically expand the panel when entering studio mode.
+  useEffect(() => {
+    if (isBeaconSelected) {
+      setCollapsed(false);
+    }
+  }, [isBeaconSelected]);
 
   // Get unique Team IDs.
   const teamIds = [
@@ -244,7 +262,6 @@ function BeaconPanel({
           }}
         />
 
-        {/* Beacon name and ID */}
         <Box
           sx={{
             flex: 1,
@@ -279,7 +296,6 @@ function BeaconPanel({
           </Typography>
         </Box>
 
-        {/* Beacon status */}
         <Chip
           label={beacon.status}
           size="small"
@@ -305,22 +321,23 @@ function BeaconPanel({
     <Paper
       elevation={8}
       className={`beacon-panel ${
-        collapsed ? 'beacon-panel--collapsed' : ''
+        collapsed && !isBeaconSelected
+          ? 'beacon-panel--collapsed'
+          : ''
       }`}
     >
-      {/* =====================================
-          PANEL HEADER
-      ===================================== */}
-
+      {/* PANEL HEADER */}
       <Box className="beacon-panel__header">
-
         {/* Expanded heading */}
         <Box className="beacon-panel__expanded-heading">
           <Typography className="beacon-panel__title">
             BEACON CONTROL
           </Typography>
 
-          <Typography className="beacon-panel__subtitle">
+          <Typography
+            className="beacon-panel__subtitle"
+            sx={{ color: '#C5CBD5' }}
+          >
             {filteredBeacons.length} of {beacons.length} Beacons
           </Typography>
         </Box>
@@ -340,43 +357,119 @@ function BeaconPanel({
           </Box>
         </Box>
 
-        {/* Expand / collapse main panel */}
-        <IconButton
-          onClick={() => {
-            onHoverBeacon(null);
-            setCollapsed((previous) => !previous);
-          }}
-          aria-label={
-            collapsed
-              ? 'Expand Beacon panel'
-              : 'Collapse Beacon panel'
-          }
-          aria-expanded={!collapsed}
-          className="beacon-panel__toggle"
-        >
-          <ChevronRightIcon
+        {/* Header controls */}
+        {isBeaconSelected ? (
+          <Box
             sx={{
-              transform: collapsed
-                ? 'rotate(0deg)'
-                : 'rotate(180deg)',
-              transition:
-                'transform 450ms cubic-bezier(0.22, 1, 0.36, 1)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 1.5,
+              ml: 'auto',
             }}
-          />
-        </IconButton>
+          >
+            <FormControlLabel
+              label="Hide other beacons"
+              control={
+                <Switch
+                  checked={hideOtherBeacons}
+                  onChange={(event) =>
+                    onHideOtherBeaconsChange(event.target.checked)
+                  }
+                  size="small"
+                  sx={{
+                    width: 38,
+                    height: 22,
+                    padding: 0,
+                    mr: 0.5,
+
+                    '& .MuiSwitch-switchBase': {
+                      padding: '3px',
+                      color: '#A0A7B4',
+
+                      '&.Mui-checked': {
+                        transform: 'translateX(16px)',
+                        color: '#111318',
+
+                        '& + .MuiSwitch-track': {
+                          backgroundColor: '#F2CD58',
+                          opacity: 1,
+                          border: '1px solid #F2CD58',
+                        },
+                      },
+                    },
+
+                    '& .MuiSwitch-thumb': {
+                      width: 16,
+                      height: 16,
+                      boxShadow: 'none',
+                    },
+
+                    '& .MuiSwitch-track': {
+                      borderRadius: 11,
+                      backgroundColor: '#343B46',
+                      border: '1px solid #596273',
+                      opacity: 1,
+                    },
+                  }}
+                />
+              }
+              sx={{
+                m: 0,
+                mr: 1.5,
+
+                '& .MuiFormControlLabel-label': {
+                  color: hideOtherBeacons ? '#FFFFFF' : '#D0D5DE',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  letterSpacing: '0.2px',
+                  whiteSpace: 'nowrap',
+                  transition: 'color 200ms ease',
+                },
+              }}
+            />
+
+            <Button
+              onClick={onClearSelection}
+              aria-label="Back to Map"
+              className="beacon-panel__back"
+              variant="outlined"
+            >
+              Back to Map
+            </Button>
+          </Box>
+        ) : (
+          <IconButton
+            onClick={() => {
+              onHoverBeacon(null);
+              setCollapsed((previous) => !previous);
+            }}
+            aria-label={
+              collapsed
+                ? 'Expand Beacon panel'
+                : 'Collapse Beacon panel'
+            }
+            aria-expanded={!collapsed}
+            className="beacon-panel__toggle"
+            sx={{
+              '& .MuiSvgIcon-root': {
+                transform: collapsed
+                  ? 'rotate(0deg)'
+                  : 'rotate(180deg)',
+                transition: 'transform 300ms ease !important',
+              },
+            }}
+          >
+            <ChevronRightIcon />
+          </IconButton>
+        )}
       </Box>
 
-      {/* =====================================
-          EXPANDED PANEL CONTENT
-      ===================================== */}
-
+      {/* EXPANDED PANEL CONTENT */}
       <Box className="beacon-panel__content">
-
         <Divider className="beacon-panel__divider" />
 
         {/* FILTERS */}
         <Box className="beacon-panel__filters">
-
           {/* Team filter */}
           <FormControl fullWidth size="small">
             <InputLabel
@@ -497,7 +590,6 @@ function BeaconPanel({
 
         {/* SCROLLABLE HIERARCHY */}
         <Box className="beacon-panel__list-container">
-
           {loading ? (
             <Box className="beacon-panel__message">
               <CircularProgress
@@ -515,7 +607,6 @@ function BeaconPanel({
             </Typography>
           ) : (
             <List dense disablePadding>
-
               {groupedBeacons.map((teamGroup) => {
                 const teamKey =
                   teamGroup.teamUid ?? UNASSIGNED_FILTER;
@@ -533,16 +624,11 @@ function BeaconPanel({
 
                 // Does this Team contain the selected Beacon?
                 const teamHasSelectedBeacon =
-                  selectedBeacon !== undefined &&
-                  selectedBeacon.team_uid === teamGroup.teamUid;
+                  selectedBeacon?.team_uid === teamGroup.teamUid;
 
                 return (
                   <Box key={teamKey}>
-
-                    {/* =================================
-                        TEAM HEADING
-                    ================================= */}
-
+                    {/* TEAM HEADING */}
                     <Box
                       className={`beacon-panel__team-heading ${
                         teamHasSelectedBeacon
@@ -608,10 +694,7 @@ function BeaconPanel({
                       />
                     </Box>
 
-                    {/* =================================
-                        TEAM CONTENT
-                    ================================= */}
-
+                    {/* TEAM CONTENT */}
                     <Collapse
                       in={!isTeamCollapsed}
                       timeout={250}
@@ -620,9 +703,6 @@ function BeaconPanel({
                       {Object.entries(
                         teamGroup.satellites
                       ).map(([satelliteKey, satelliteGroup]) => {
-
-                        // Combine Team and Satellite keys.
-                        // This ensures independent Satellite states.
                         const uniqueSatelliteKey =
                           `${teamKey}:${satelliteKey}`;
 
@@ -631,19 +711,16 @@ function BeaconPanel({
                             uniqueSatelliteKey
                           ] ?? false;
 
-                        // Does this Satellite contain the selected Beacon?
+                        // Check membership in this exact group.
                         const satelliteHasSelectedBeacon =
-                          selectedBeacon !== undefined &&
-                          selectedBeacon.satellite_uid ===
-                            satelliteGroup.satelliteUid;
+                          satelliteGroup.beacons.some(
+                            (beacon) =>
+                              beacon.uid === selectedBeaconUid
+                          );
 
                         return (
                           <Box key={uniqueSatelliteKey}>
-
-                            {/* =========================
-                                SATELLITE HEADING
-                            ========================= */}
-
+                            {/* SATELLITE HEADING */}
                             <Box
                               className={`beacon-panel__satellite-heading ${
                                 satelliteHasSelectedBeacon
@@ -718,10 +795,7 @@ function BeaconPanel({
                               />
                             </Box>
 
-                            {/* =========================
-                                SATELLITE BEACONS
-                            ========================= */}
-
+                            {/* SATELLITE BEACONS */}
                             <Collapse
                               in={!isSatelliteCollapsed}
                               timeout={250}
@@ -733,16 +807,13 @@ function BeaconPanel({
                                 )}
                               </Box>
                             </Collapse>
-
                           </Box>
                         );
                       })}
                     </Collapse>
-
                   </Box>
                 );
               })}
-
             </List>
           )}
         </Box>

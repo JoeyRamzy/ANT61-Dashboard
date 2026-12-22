@@ -1,0 +1,201 @@
+
+/* =========================================
+   DASHBOARD BASE
+========================================= */
+
+.dashboard {
+  position: relative;
+  width: 100%;
+  height: calc(100dvh - 72px);
+  max-height: calc(100dvh - 72px);
+  min-height: 0;
+
+  overflow: hidden;
+  margin: 0;
+  padding: 0;
+
+  background-color: #111318;
+}
+
+/* =========================================
+   MAP
+========================================= */
+
+.dashboard__map {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+
+  overflow: hidden;
+
+  transition:
+    top 600ms ease,
+    left 600ms ease,
+    width 600ms ease,
+    height 600ms ease !important;
+}
+
+/* =========================================
+   BEACON PANEL BASE TRANSITION
+========================================= */
+
+/*
+  Keep the transition on the base panel too.
+  This allows the Beacon panel to animate back
+  to its original position when studio mode ends.
+*/
+
+.dashboard .beacon-panel {
+  transition:
+    top 600ms ease,
+    bottom 600ms ease,
+    left 600ms ease,
+    right 600ms ease,
+    width 600ms ease,
+    height 600ms ease,
+    min-height 600ms ease,
+    max-height 600ms ease,
+    transform 600ms ease !important;
+}
+
+/* =========================================
+   STUDIO LAYOUT
+========================================= */
+
+.dashboard--selected {
+  background-color: #111318;
+}
+
+/* Map: upper-left */
+
+.dashboard--selected .dashboard__map {
+  top: 0;
+  left: 0;
+
+  width: 72%;
+  height: 53%;
+
+  border: none;
+  border-radius: 0;
+
+  transition:
+    top 600ms ease,
+    left 600ms ease,
+    width 600ms ease,
+    height 600ms ease !important;
+}
+
+/* Mission Control: right side */
+
+.dashboard--selected .dashboard__mission {
+  position: absolute;
+
+  top: 0;
+  right: 0;
+  bottom: 0;
+
+  width: 28%;
+
+  z-index: 10;
+
+  border-radius: 0;
+
+  transition:
+    width 600ms ease,
+    height 600ms ease !important;
+}
+
+/* Beacon panel: lower-left */
+
+.dashboard--selected .beacon-panel {
+  position: absolute !important;
+
+  top: 53% !important;
+  bottom: 0 !important;
+  left: 0 !important;
+
+  transform: none !important;
+
+  width: 28% !important;
+  height: 47% !important;
+  min-height: 0 !important;
+  max-height: none !important;
+
+  z-index: 10;
+
+  border-radius: 0 !important;
+  box-shadow: none !important;
+
+  transition:
+    top 600ms ease,
+    bottom 600ms ease,
+    left 600ms ease,
+    right 600ms ease,
+    width 600ms ease,
+    height 600ms ease,
+    min-height 600ms ease,
+    max-height 600ms ease,
+    transform 600ms ease !important;
+}
+
+/* Telemetry panel: lower-centre */
+
+.dashboard--selected .dashboard__telemetry {
+  position: absolute;
+
+  top: 53%;
+  left: 28%;
+
+  width: 44%;
+  height: 47%;
+
+  z-index: 10;
+
+  border-radius: 0;
+
+  transition:
+    top 600ms ease,
+    left 600ms ease,
+    width 600ms ease,
+    height 600ms ease !important;
+}
+
+/* =========================================
+   REMOVE FLOATING-CARD APPEARANCE
+========================================= */
+
+.dashboard--selected .mission-panel,
+.dashboard--selected .telemetry-panel,
+.dashboard--selected .beacon-panel {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+/* =========================================
+   RESPONSIVE
+========================================= */
+
+@media (max-width: 900px) {
+  .dashboard--selected .dashboard__map {
+    width: 65%;
+    height: 50%;
+  }
+
+  .dashboard--selected .dashboard__mission {
+    width: 35%;
+  }
+
+  .dashboard--selected .beacon-panel {
+    top: 50% !important;
+    width: 35% !important;
+    height: 50% !important;
+  }
+
+  .dashboard--selected .dashboard__telemetry {
+    top: 50%;
+    left: 35%;
+
+    width: 30%;
+    height: 50%;
+  }
+}
