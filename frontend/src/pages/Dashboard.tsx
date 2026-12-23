@@ -61,6 +61,37 @@ interface PanelDrag {
   startSize: number;
 }
 
+/**
+ * Merge messages using their stable UID.
+ *
+ * Existing messages are retained, while newer incoming messages
+ * are added or replace their existing version.
+ */
+function mergeCachedMessages(
+  previousMessages: Message[],
+  incomingMessages: Message[]
+): Message[] {
+  const messagesByUid = new Map<string, Message>();
+
+  previousMessages.forEach((message) => {
+    messagesByUid.set(message.uid, message);
+  });
+
+  incomingMessages.forEach((message) => {
+    const existingMessage = messagesByUid.get(message.uid);
+
+    messagesByUid.set(message.uid, {
+      ...existingMessage,
+      ...message,
+    });
+  });
+
+  return Array.from(messagesByUid.values()).sort(
+    (a, b) =>
+      Date.parse(b.created_at) - Date.parse(a.created_at)
+  );
+}
+
 function loadNotificationState(): PersistedNotificationState {
   const defaultState: PersistedNotificationState = {
     knownMessageIds: {},
@@ -136,6 +167,21 @@ function Dashboard() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // =========================================
+  // MESSAGE CACHE
+  // =========================================
+
+  /**
+   * Messages are stored here independently of whether
+   * MessageOperationPanel is currently mounted.
+   *
+   * This means messages received while the operator is
+   * looking at another part of the Dashboard are retained.
+   */
+  const [messagesByBeacon, setMessagesByBeacon] = useState<
+    Record<string, Message[]>
+  >({});
 
   // =========================================
   // NOTIFICATION STATE
@@ -393,7 +439,7 @@ function Dashboard() {
   }, [beaconUidKey]);
 
   // =========================================
-  // LIVE MESSAGE NOTIFICATIONS
+  // LIVE MESSAGE NOTIFICATIONS AND MESSAGE CACHE
   // =========================================
 
   useEffect(() => {
@@ -409,6 +455,9 @@ function Dashboard() {
        * This establishes a baseline before opening the WebSocket.
        * Existing messages therefore won't generate false notifications
        * when the subscription first sends its initial results.
+       *
+       * The messages are also saved in the Dashboard cache so
+       * MessageOperationPanel can access them whenever it mounts.
        */
       const successfullyInitialised: Beacon[] = [];
 
@@ -419,6 +468,15 @@ function Dashboard() {
           );
 
           if (cancelled) return;
+
+          // Cache the initial messages for this Beacon.
+          setMessagesByBeacon((current) => ({
+            ...current,
+            [beacon.uid]: mergeCachedMessages(
+              current[beacon.uid] ?? [],
+              existingMessages
+            ),
+          }));
 
           const existingIds = existingMessages
             .filter(
@@ -507,6 +565,32 @@ function Dashboard() {
 
           const incomingMessages = response.data ?? [];
 
+          /*
+           * IMPORTANT:
+           * Cache every message received from the subscription,
+           * not just newly detected downstream messages.
+           *
+           * This keeps Message Operations up to date even when
+           * that component is not mounted.
+           */
+          const beaconMessages = incomingMessages.filter(
+            (message) => message.beacon_uid === beacon.uid
+          );
+
+          if (beaconMessages.length > 0) {
+            setMessagesByBeacon((current) => ({
+              ...current,
+              [beacon.uid]: mergeCachedMessages(
+                current[beacon.uid] ?? [],
+                beaconMessages
+              ),
+            }));
+          }
+
+          /*
+           * Notification tracking remains limited to downstream
+           * messages, as before.
+           */
           incomingMessages.forEach((message) => {
             if (message.direction !== 'downstream') return;
 
@@ -597,6 +681,7 @@ function Dashboard() {
                 return current;
               }
 
+              // Newest notification appears at the top.
               return [notification, ...current];
             });
           });
@@ -807,6 +892,10 @@ function Dashboard() {
   const selectedNotificationEnabled = selectedBeacon
     ? notificationEnabledByBeacon[selectedBeacon.uid] !== false
     : true;
+
+  const selectedBeaconMessages = selectedBeacon
+    ? messagesByBeacon[selectedBeacon.uid] ?? []
+    : [];
 
   // =========================================
   // RESET STUDIO WHEN LEAVING SELECTED VIEW
@@ -1070,6 +1159,7 @@ function Dashboard() {
         onClearSelection={handleClearSelection}
         hideOtherBeacons={hideOtherBeacons}
         onHideOtherBeaconsChange={setHideOtherBeacons}
+        unseenCountsByBeacon={unseenCountsByBeacon}
         loading={loading}
         error={error}
       />
@@ -1088,6 +1178,7 @@ function Dashboard() {
       {selectedBeacon && (
         <MessageOperationPanel
           beacon={selectedBeacon}
+          cachedMessages={selectedBeaconMessages}
           notificationEnabled={selectedNotificationEnabled}
           onNotificationEnabledChange={(enabled: boolean) =>
             handleNotificationEnabledChange(
@@ -1096,6 +1187,7 @@ function Dashboard() {
             )
           }
           openMessageRequest={openMessageRequest}
+          unseenMessageIds={unseenMessageIds[selectedBeacon.uid] ?? []}
           onMessageSeen={handleMessageSeen}
         />
       )}

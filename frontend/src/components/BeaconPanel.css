@@ -31,7 +31,6 @@
     0 12px 35px rgba(0, 0, 0, 0.4),
     0 2px 8px rgba(0, 0, 0, 0.2);
 
-  /* Override MUI Paper's default transition */
   transition:
     width 500ms ease-in-out,
     height 500ms ease-in-out,
@@ -155,7 +154,6 @@
     border-color 250ms ease,
     box-shadow 250ms ease !important;
 }
-
 
 /* =========================================
    BACK TO MAP BUTTON
@@ -473,16 +471,14 @@
   }
 }
 
-
-/* Indicates that a collapsed or expanded group
-   contains the currently selected Beacon. */
+/* =========================================
+   SELECTED TEAM / SATELLITE INDICATORS
+========================================= */
 
 .beacon-panel__heading--selected {
   background-color: rgba(242, 205, 88, 0.1);
   border-left: 3px solid #F2CD58;
 }
-
-/* Small yellow indicator beside the group count. */
 
 .beacon-panel__selection-indicator {
   width: 8px;

@@ -19,10 +19,14 @@ import {
   getMessagesByBeacon,
   getMessageEventHistory,
   sendMessage,
+  sendOBCReset,
   type Message,
   type MessageEvent,
   type Beacon,
+  type OBCResetResponse,
 } from '../api/telemetry';
+
+import { useSubmittedTasks } from '../context/SubmittedTasksContext';
 
 import './MessageOperationPanel.css';
 
@@ -33,14 +37,28 @@ interface OpenMessageRequest {
 
 interface MessageOperationPanelProps {
   beacon: Beacon;
+  cachedMessages: Message[];
   notificationEnabled: boolean;
   onNotificationEnabledChange: (enabled: boolean) => void;
   openMessageRequest: OpenMessageRequest | null;
+  unseenMessageIds: string[];
   onMessageSeen: (beaconUid: string, messageUid: string) => void;
 }
 
-type DownstreamTab = 'incoming' | 'history';
+type DownstreamTab = 'incoming' | 'history' | 'taskResults';
+type UpstreamTab = 'messages' | 'tasks';
 type ConnectionStatus = 'connecting' | 'live' | 'offline';
+
+interface TaskResult {
+  uid: string;
+  created_at: string;
+  operation_ID: string | number;
+  payload_length: number;
+  payload_crc: string | number;
+  payload: string | null;
+  error_description: string | null;
+  task_type: number;
+}
 
 interface MessageDateGroup {
   key: string;
@@ -70,12 +88,11 @@ const progressStages = [
 ] as const;
 
 // =========================================
-// PORTAL INFORMATION TOOLTIP
+// INFORMATION TOOLTIP
 // =========================================
 
 function InfoTooltip({ label, content }: InfoTooltipProps) {
   const tooltipId = useId();
-
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const tooltipRef = useRef<HTMLDivElement | null>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -100,10 +117,7 @@ function InfoTooltip({ label, content }: InfoTooltipProps) {
 
   function scheduleClose() {
     clearCloseTimer();
-
-    closeTimerRef.current = setTimeout(() => {
-      setIsOpen(false);
-    }, 200);
+    closeTimerRef.current = setTimeout(() => setIsOpen(false), 200);
   }
 
   function closeTooltip() {
@@ -122,35 +136,24 @@ function InfoTooltip({ label, content }: InfoTooltipProps) {
 
       const buttonRect = button.getBoundingClientRect();
       const tooltipRect = tooltip.getBoundingClientRect();
-
       const padding = 12;
       const gap = 10;
 
       let left =
-        buttonRect.left +
-        buttonRect.width / 2 -
-        tooltipRect.width / 2;
+        buttonRect.left + buttonRect.width / 2 - tooltipRect.width / 2;
 
       left = Math.max(
         padding,
-        Math.min(
-          left,
-          window.innerWidth - tooltipRect.width - padding
-        )
+        Math.min(left, window.innerWidth - tooltipRect.width - padding)
       );
 
       let top = buttonRect.top - tooltipRect.height - gap;
 
-      if (top < padding) {
-        top = buttonRect.bottom + gap;
-      }
+      if (top < padding) top = buttonRect.bottom + gap;
 
       top = Math.max(
         padding,
-        Math.min(
-          top,
-          window.innerHeight - tooltipRect.height - padding
-        )
+        Math.min(top, window.innerHeight - tooltipRect.height - padding)
       );
 
       setPosition({ top, left });
@@ -185,19 +188,14 @@ function InfoTooltip({ label, content }: InfoTooltipProps) {
         onFocus={openTooltip}
         onBlur={scheduleClose}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            closeTooltip();
-          }
+          if (event.key === 'Escape') closeTooltip();
         }}
-        onClick={() => {
-          setIsOpen((previous) => !previous);
-        }}
+        onClick={() => setIsOpen((previous) => !previous)}
       >
         <span aria-hidden="true">i</span>
       </button>
 
-      {isOpen &&
-        typeof document !== 'undefined' &&
+      {isOpen && typeof document !== 'undefined' &&
         createPortal(
           <div
             ref={tooltipRef}
@@ -227,11 +225,9 @@ function InfoTooltip({ label, content }: InfoTooltipProps) {
 function formatDate(date: string): string {
   const parsedDate = new Date(date);
 
-  if (Number.isNaN(parsedDate.getTime())) {
-    return 'Unknown date';
-  }
-
-  return parsedDate.toLocaleString();
+  return Number.isNaN(parsedDate.getTime())
+    ? 'Unknown date'
+    : parsedDate.toLocaleString();
 }
 
 function formatNode(node: string): string {
@@ -249,9 +245,7 @@ function formatValue(
     return 'Not available';
   }
 
-  if (typeof value === 'boolean') {
-    return value ? 'Yes' : 'No';
-  }
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No';
 
   return String(value);
 }
@@ -266,23 +260,15 @@ function startOfDay(date: Date): Date {
 
 function startOfWeek(date: Date): Date {
   const result = startOfDay(date);
-  const day = result.getDay();
-  const daysSinceMonday = (day + 6) % 7;
+  const daysSinceMonday = (result.getDay() + 6) % 7;
 
   result.setDate(result.getDate() - daysSinceMonday);
 
   return result;
 }
 
-// =========================================
-// MESSAGE DATE GROUPING
-// =========================================
-
-function groupMessagesByDate(
-  messages: Message[]
-): MessageDateGroup[] {
-  const now = new Date();
-  const today = startOfDay(now);
+function groupMessagesByDate(messages: Message[]): MessageDateGroup[] {
+  const today = startOfDay(new Date());
 
   const yesterday = new Date(today);
   yesterday.setDate(yesterday.getDate() - 1);
@@ -292,11 +278,7 @@ function groupMessagesByDate(
   const lastWeek = new Date(thisWeek);
   lastWeek.setDate(lastWeek.getDate() - 7);
 
-  const thisMonth = new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    1
-  );
+  const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
   const groups = new Map<string, Message[]>();
 
@@ -304,9 +286,10 @@ function groupMessagesByDate(
     const messageDate = new Date(message.created_at);
 
     if (Number.isNaN(messageDate.getTime())) {
-      const existing = groups.get('unknown') || [];
-      existing.push(message);
-      groups.set('unknown', existing);
+      groups.set('unknown', [
+        ...(groups.get('unknown') || []),
+        message,
+      ]);
       continue;
     }
 
@@ -329,9 +312,7 @@ function groupMessagesByDate(
       key = 'older';
     }
 
-    const existing = groups.get(key) || [];
-    existing.push(message);
-    groups.set(key, existing);
+    groups.set(key, [...(groups.get(key) || []), message]);
   }
 
   const groupOrder = [
@@ -353,10 +334,6 @@ function groupMessagesByDate(
     }));
 }
 
-// =========================================
-// MESSAGE MERGING
-// =========================================
-
 function mergeMessages(
   existingMessages: Message[],
   incomingMessages: Message[]
@@ -368,27 +345,19 @@ function mergeMessages(
   }
 
   for (const message of incomingMessages) {
-    const existingMessage = messageMap.get(message.uid);
+    const existing = messageMap.get(message.uid);
 
-    if (!existingMessage) {
+    if (!existing) {
       messageMap.set(message.uid, message);
       continue;
     }
 
-    const existingUpdatedAt = new Date(
-      existingMessage.updated_at
-    ).getTime();
-
-    const incomingUpdatedAt = new Date(
-      message.updated_at
-    ).getTime();
+    const existingTime = new Date(existing.updated_at).getTime();
+    const incomingTime = new Date(message.updated_at).getTime();
 
     if (
-      !Number.isNaN(incomingUpdatedAt) &&
-      (
-        Number.isNaN(existingUpdatedAt) ||
-        incomingUpdatedAt >= existingUpdatedAt
-      )
+      !Number.isNaN(incomingTime) &&
+      (Number.isNaN(existingTime) || incomingTime >= existingTime)
     ) {
       messageMap.set(message.uid, message);
     }
@@ -401,39 +370,72 @@ function mergeMessages(
   );
 }
 
+function mergeTaskResults(
+  existing: TaskResult[],
+  incoming: TaskResult[]
+): TaskResult[] {
+  const results = new Map<string, TaskResult>();
+
+  for (const task of existing) {
+    results.set(task.uid, task);
+  }
+
+  for (const task of incoming) {
+    results.set(task.uid, task);
+  }
+
+  return Array.from(results.values()).sort(
+    (a, b) =>
+      new Date(b.created_at).getTime() -
+      new Date(a.created_at).getTime()
+  );
+}
+
 // =========================================
 // MAIN COMPONENT
 // =========================================
 
 function MessageOperationPanel({
   beacon,
+  cachedMessages,
   notificationEnabled,
   onNotificationEnabledChange,
   openMessageRequest,
+  unseenMessageIds,
   onMessageSeen,
 }: MessageOperationPanelProps) {
   const [activeTab, setActiveTab] =
     useState<DownstreamTab>('incoming');
 
+  const [showAllIncoming, setShowAllIncoming] = useState(true);
+
+  const [activeUpstreamTab, setActiveUpstreamTab] =
+    useState<UpstreamTab>('messages');
+
   const [messages, setMessages] = useState<Message[]>([]);
+  const [taskResults, setTaskResults] = useState<TaskResult[]>([]);
+
+  const {
+    submittedTasks,
+    setSubmittedTasks,
+  } = useSubmittedTasks();
 
   const [expandedMessageUid, setExpandedMessageUid] =
     useState<string | null>(null);
 
+  // Date groups start expanded.
   const [collapsedDateGroups, setCollapsedDateGroups] =
     useState<Record<string, boolean>>({
       today: false,
-      yesterday: true,
-      'earlier-this-week': true,
-      'last-week': true,
-      'earlier-this-month': true,
-      older: true,
-      unknown: true,
+      yesterday: false,
+      'earlier-this-week': false,
+      'last-week': false,
+      'earlier-this-month': false,
+      older: false,
+      unknown: false,
     });
 
-  const [messageEvents, setMessageEvents] =
-    useState<MessageEvent[]>([]);
-
+  const [messageEvents, setMessageEvents] = useState<MessageEvent[]>([]);
   const [loadingMessages, setLoadingMessages] = useState(true);
   const [loadingEvents, setLoadingEvents] = useState(false);
 
@@ -445,91 +447,72 @@ function MessageOperationPanel({
 
   const [payload, setPayload] = useState('');
   const [customId, setCustomId] = useState('');
-
   const [sending, setSending] = useState(false);
   const [sendStatus, setSendStatus] = useState('');
   const [sendStatusIsError, setSendStatusIsError] = useState(false);
 
-  // =========================================
-  // PANEL RESIZING
-  // =========================================
+  const [resettingOBC, setResettingOBC] = useState(false);
+  const [resetResponse, setResetResponse] =
+    useState<OBCResetResponse | null>(null);
+  const [resetStatus, setResetStatus] = useState('');
+  const [resetStatusIsError, setResetStatusIsError] = useState(false);
 
-  const [upstreamSize, setUpstreamSize] = useState(30);
+  const [upstreamSize, setUpstreamSize] = useState(38);
 
   const panelRef = useRef<HTMLElement | null>(null);
   const isResizing = useRef(false);
-
   const eventRequestId = useRef(0);
   const lastHandledOpenRequestId = useRef<number | null>(null);
 
-  function handleResizeStart(
-    event: ReactPointerEvent<HTMLDivElement>
-  ) {
+  // =========================================
+  // RESIZE HANDLERS
+  // =========================================
+
+  function handleResizeStart(event: ReactPointerEvent<HTMLDivElement>) {
     event.preventDefault();
     isResizing.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function handleResizeMove(
-    event: ReactPointerEvent<HTMLDivElement>
-  ) {
-    if (!isResizing.current || !panelRef.current) {
-      return;
-    }
+  function handleResizeMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (!isResizing.current || !panelRef.current) return;
 
-    const panel = panelRef.current;
-    const bounds = panel.getBoundingClientRect();
+    const bounds = panelRef.current.getBoundingClientRect();
 
-    const header = panel.querySelector(
+    const header = panelRef.current.querySelector(
       '.message-operation-panel__header'
     );
 
-    const resizeHandle = panel.querySelector(
+    const resizeHandle = panelRef.current.querySelector(
       '.message-operation-panel__resize-handle'
     );
 
-    const headerHeight =
-      header?.getBoundingClientRect().height || 0;
-
-    const handleHeight =
-      resizeHandle?.getBoundingClientRect().height || 0;
-
     const availableHeight =
-      bounds.height - headerHeight - handleHeight;
+      bounds.height -
+      (header?.getBoundingClientRect().height || 0) -
+      (resizeHandle?.getBoundingClientRect().height || 0);
 
-    if (availableHeight <= 0) {
-      return;
-    }
-
-    const upstreamHeight = bounds.bottom - event.clientY;
+    if (availableHeight <= 0) return;
 
     const percentage =
-      (upstreamHeight / availableHeight) * 100;
+      ((bounds.bottom - event.clientY) / availableHeight) * 100;
 
-    setUpstreamSize(
-      Math.min(65, Math.max(20, percentage))
-    );
+    setUpstreamSize(Math.min(65, Math.max(20, percentage)));
   }
 
   function handleResizeEnd() {
     isResizing.current = false;
   }
 
-  function handleResizeKeyboard(
-    event: ReactKeyboardEvent<HTMLDivElement>
-  ) {
+  function handleResizeKeyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === 'ArrowUp') {
       event.preventDefault();
-      setUpstreamSize((previous) =>
-        Math.min(65, previous + 2)
-      );
+      setUpstreamSize((previous) => Math.min(65, previous + 2));
     }
 
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-      setUpstreamSize((previous) =>
-        Math.max(20, previous - 2)
-      );
+      setUpstreamSize((previous) => Math.max(20, previous - 2));
     }
   }
 
@@ -543,7 +526,10 @@ function MessageOperationPanel({
     async function loadMessages() {
       setLoadingMessages(true);
       setMessageError('');
+
       setMessages([]);
+      setTaskResults([]);
+
       setExpandedMessageUid(null);
       setMessageEvents([]);
 
@@ -552,8 +538,8 @@ function MessageOperationPanel({
 
         if (!cancelled) {
           if (Array.isArray(data)) {
-            setMessages((previousMessages) =>
-              mergeMessages(previousMessages, data)
+            setMessages((previous) =>
+              mergeMessages(previous, data)
             );
           } else {
             setMessageError(
@@ -584,6 +570,23 @@ function MessageOperationPanel({
   }, [beacon.uid]);
 
   // =========================================
+  // MERGE DASHBOARD-CACHED MESSAGES
+  // =========================================
+
+  /**
+   * Dashboard owns the persistent messages WebSocket.
+   * This component receives its cache through props.
+   *
+   * Merge instead of replacing so that messages loaded locally
+   * or received during a transition are not accidentally discarded.
+   */
+  useEffect(() => {
+    setMessages((previous) =>
+      mergeMessages(previous, cachedMessages)
+    );
+  }, [cachedMessages]);
+
+  // =========================================
   // OPEN MESSAGE FROM NOTIFICATION
   // =========================================
 
@@ -591,21 +594,18 @@ function MessageOperationPanel({
     if (!openMessageRequest) return;
 
     if (
-      lastHandledOpenRequestId.current ===
-      openMessageRequest.requestId
+      lastHandledOpenRequestId.current === openMessageRequest.requestId
     ) {
       return;
     }
 
     const requestedMessage = messages.find(
-      (message) =>
-        message.uid === openMessageRequest.messageUid
+      (message) => message.uid === openMessageRequest.messageUid
     );
 
     if (!requestedMessage) return;
 
-    lastHandledOpenRequestId.current =
-      openMessageRequest.requestId;
+    lastHandledOpenRequestId.current = openMessageRequest.requestId;
 
     setActiveTab('incoming');
 
@@ -619,17 +619,16 @@ function MessageOperationPanel({
     if (requestedMessage.direction === 'downstream') {
       onMessageSeen(beacon.uid, requestedMessage.uid);
     }
-  }, [
-    openMessageRequest,
-    messages,
-    beacon.uid,
-    onMessageSeen,
-  ]);
+  }, [openMessageRequest, messages, beacon.uid, onMessageSeen]);
 
   // =========================================
-  // LIVE MESSAGE SUBSCRIPTION
+  // LIVE TASK RESULT SUBSCRIPTION
   // =========================================
 
+  /**
+   * Message subscriptions are managed by Dashboard now.
+   * This component only subscribes to task results.
+   */
   useEffect(() => {
     if (!beacon.alias) {
       setConnectionStatus('offline');
@@ -645,9 +644,7 @@ function MessageOperationPanel({
       socket = new WebSocket(WEBSOCKET_URL);
     } catch {
       setConnectionStatus('offline');
-      setMessageError(
-        'Unable to create the message stream connection.'
-      );
+      setMessageError('Unable to create the task result connection.');
       return;
     }
 
@@ -657,12 +654,10 @@ function MessageOperationPanel({
         return;
       }
 
-      socket.send(
-        JSON.stringify({
-          type: 'subscribe',
-          beaconAlias: beacon.alias,
-        })
-      );
+      socket.send(JSON.stringify({
+        type: 'subscribeTaskResults',
+        beaconAlias: beacon.alias,
+      }));
 
       setConnectionStatus('live');
     });
@@ -674,30 +669,30 @@ function MessageOperationPanel({
         const response = JSON.parse(event.data);
 
         if (
-          response.type === 'messages' &&
+          response.type === 'taskResults' &&
           response.beaconAlias === beacon.alias &&
           Array.isArray(response.data)
         ) {
-          setMessages((previousMessages) =>
-            mergeMessages(
-              previousMessages,
-              response.data as Message[]
-            )
+          setTaskResults((previous) =>
+            mergeTaskResults(previous, response.data as TaskResult[])
           );
+        }
 
-          setMessageError('');
+        if (response.type === 'taskResultsError') {
+          console.error(
+            'Task result subscription error:',
+            response.message || response.error
+          );
         }
       } catch {
-        console.error('Unable to process incoming message data.');
+        console.error('Unable to process incoming task result data.');
       }
     });
 
     socket.addEventListener('error', () => {
       if (!cancelled) {
         setConnectionStatus('offline');
-        setMessageError(
-          'Unable to connect to the message stream.'
-        );
+        console.error('Unable to connect to the task result stream.');
       }
     });
 
@@ -711,6 +706,11 @@ function MessageOperationPanel({
       cancelled = true;
 
       if (socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({
+          type: 'unsubscribeTaskResults',
+          beaconAlias: beacon.alias,
+        }));
+
         socket.close();
       } else if (socket.readyState === WebSocket.CONNECTING) {
         socket.addEventListener(
@@ -723,7 +723,7 @@ function MessageOperationPanel({
   }, [beacon.alias, beacon.uid]);
 
   // =========================================
-  // FILTER MESSAGES BY DIRECTION
+  // FILTER MESSAGES AND MATCH TASK RESULTS
   // =========================================
 
   const downstreamMessages = messages.filter(
@@ -734,14 +734,30 @@ function MessageOperationPanel({
     (message) => message.direction === 'upstream'
   );
 
-  const incomingGroups = groupMessagesByDate(
-    downstreamMessages
+  const unseenIncomingMessages = downstreamMessages.filter((message) =>
+    unseenMessageIds.includes(message.uid)
   );
 
+  const visibleIncomingMessages = showAllIncoming
+    ? downstreamMessages
+    : unseenIncomingMessages;
+
+  const incomingGroups = groupMessagesByDate(visibleIncomingMessages);
   const historyGroups = groupMessagesByDate(messages);
 
+  const beaconSubmittedTasks = submittedTasks.filter(
+    (task) => task.beaconUid === beacon.uid
+  );
+
+  const pendingTasks = beaconSubmittedTasks.filter((submittedTask) => {
+    return !taskResults.some(
+      (result) =>
+        String(result.operation_ID) === submittedTask.operationId
+    );
+  });
+
   // =========================================
-  // DATE GROUP CONTROLS
+  // TAB CONTROLS
   // =========================================
 
   function handleToggleDateGroup(groupKey: string) {
@@ -751,9 +767,11 @@ function MessageOperationPanel({
     }));
   }
 
-  // =========================================
-  // INCOMING MESSAGE EXPANSION
-  // =========================================
+  function handleMarkAllIncomingSeen() {
+    unseenIncomingMessages.forEach((message) => {
+      onMessageSeen(beacon.uid, message.uid);
+    });
+  }
 
   function handleToggleIncomingMessage(message: Message) {
     if (expandedMessageUid === message.uid) {
@@ -772,10 +790,6 @@ function MessageOperationPanel({
       onMessageSeen(beacon.uid, message.uid);
     }
   }
-
-  // =========================================
-  // HISTORY MESSAGE EXPANSION
-  // =========================================
 
   async function handleToggleHistoryMessage(message: Message) {
     if (expandedMessageUid === message.uid) {
@@ -827,10 +841,6 @@ function MessageOperationPanel({
     }
   }
 
-  // =========================================
-  // TAB CONTROLS
-  // =========================================
-
   function handleTabChange(tab: DownstreamTab) {
     eventRequestId.current += 1;
 
@@ -841,13 +851,15 @@ function MessageOperationPanel({
     setLoadingEvents(false);
   }
 
+  function handleUpstreamTabChange(tab: UpstreamTab) {
+    setActiveUpstreamTab(tab);
+  }
+
   // =========================================
   // SEND UPSTREAM MESSAGE
   // =========================================
 
-  async function handleSendMessage(
-    event: FormEvent<HTMLFormElement>
-  ) {
+  async function handleSendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (!payload.trim()) {
@@ -856,10 +868,7 @@ function MessageOperationPanel({
       return;
     }
 
-    if (
-      customId.trim() &&
-      !/^\d+$/.test(customId.trim())
-    ) {
+    if (customId.trim() && !/^\d+$/.test(customId.trim())) {
       setSendStatus('Custom ID must contain digits only.');
       setSendStatusIsError(true);
       return;
@@ -881,20 +890,18 @@ function MessageOperationPanel({
       setPayload('');
       setCustomId('');
       setSendStatus('Message successfully submitted.');
-      setSendStatusIsError(false);
 
       try {
-        const updatedMessages =
-          await getMessagesByBeacon(beacon.uid);
+        const updatedMessages = await getMessagesByBeacon(beacon.uid);
 
         if (Array.isArray(updatedMessages)) {
-          setMessages((previousMessages) =>
-            mergeMessages(previousMessages, updatedMessages)
+          setMessages((previous) =>
+            mergeMessages(previous, updatedMessages)
           );
         }
       } catch (refreshError) {
         console.error(
-          'Message was submitted, but refreshing the message list failed:',
+          'Message submitted, but refreshing the list failed:',
           refreshError
         );
       }
@@ -908,6 +915,71 @@ function MessageOperationPanel({
       setSendStatusIsError(true);
     } finally {
       setSending(false);
+    }
+  }
+
+  // =========================================
+  // SUBMIT OBC RESET TASK WITH SAFEGUARD
+  // =========================================
+
+  async function handleOBCReset() {
+    const confirmed = window.confirm(
+      `You are about to submit an OBC Reset task to ${beacon.alias || 'this Beacon'}.\n\nThis is a real device command. Continue?`
+    );
+
+    if (!confirmed) return;
+
+    const safeguard = window.prompt(
+      'Final safeguard: type RESET to confirm this operation.'
+    );
+
+    if (safeguard !== 'RESET') {
+      setResetStatus(
+        'Reset cancelled. The confirmation phrase did not match.'
+      );
+
+      setResetStatusIsError(true);
+      return;
+    }
+
+    setResettingOBC(true);
+    setResetStatus('');
+    setResetResponse(null);
+    setResetStatusIsError(false);
+
+    try {
+      const response = await sendOBCReset({
+        beaconUid: beacon.uid,
+      });
+
+      setResetResponse(response);
+
+      setSubmittedTasks((previous) => [
+        ...previous.filter(
+          (task) => task.operationId !== response.operationId
+        ),
+        {
+          taskUid: response.taskUid,
+          operationId: response.operationId,
+          beaconUid: beacon.uid,
+          taskType: 11,
+          submittedAt: new Date().toISOString(),
+        },
+      ]);
+
+      setResetStatus(
+        'OBC Reset task successfully submitted. Waiting for a task result.'
+      );
+    } catch (error) {
+      setResetStatus(
+        error instanceof Error
+          ? error.message
+          : 'Unable to submit OBC Reset task.'
+      );
+
+      setResetStatusIsError(true);
+    } finally {
+      setResettingOBC(false);
     }
   }
 
@@ -935,7 +1007,7 @@ function MessageOperationPanel({
             <strong>{directionLabel}</strong>
 
             <InfoTooltip
-              label={`Information about ${isUpstream ? 'upstream' : 'downstream'} message direction`}
+              label="Information about message direction"
               content={directionExplanation}
             />
           </div>
@@ -956,16 +1028,12 @@ function MessageOperationPanel({
 
           <div>
             <span>Direction</span>
-            <strong>
-              {formatValue(message.direction).toUpperCase()}
-            </strong>
+            <strong>{formatValue(message.direction).toUpperCase()}</strong>
           </div>
 
           <div>
             <span>Payload length</span>
-            <strong>
-              {formatValue(message.payload_length)} bytes
-            </strong>
+            <strong>{formatValue(message.payload_length)} bytes</strong>
           </div>
 
           <div>
@@ -1002,21 +1070,13 @@ function MessageOperationPanel({
                   : 'status-warning'
               }
             >
-              {message.whole_crc_validated
-                ? 'Valid'
-                : 'Not validated'}
+              {message.whole_crc_validated ? 'Valid' : 'Not validated'}
             </strong>
           </div>
 
           <div>
             <span>Transmission stopped</span>
-            <strong
-              className={
-                message.killed
-                  ? 'status-warning'
-                  : 'status-good'
-              }
-            >
+            <strong className={message.killed ? 'status-warning' : 'status-good'}>
               {message.killed ? 'Yes' : 'No'}
             </strong>
           </div>
@@ -1032,8 +1092,7 @@ function MessageOperationPanel({
         <div className="message-operation-panel__payload-detail">
           <span>MESSAGE PAYLOAD</span>
           <p>
-            {message.payload_string ||
-              'No readable text payload available.'}
+            {message.payload_string || 'No readable text payload available.'}
           </p>
         </div>
 
@@ -1070,17 +1129,12 @@ function MessageOperationPanel({
                 ? Math.min(100, Math.max(0, progress))
                 : 0;
 
-              const nodeName = stage.key.replace(
-                '_progress',
-                ''
-              );
+              const nodeName = stage.key.replace('_progress', '');
 
               const isCurrentNode =
                 message.current_node === nodeName ||
-                (
-                  stage.key === 'beacon_node_progress' &&
-                  message.current_node === 'beacon'
-                );
+                (stage.key === 'beacon_node_progress' &&
+                  message.current_node === 'beacon');
 
               return (
                 <div
@@ -1099,18 +1153,14 @@ function MessageOperationPanel({
                     </span>
 
                     <strong>
-                      {hasProgress
-                        ? `${safeProgress}%`
-                        : 'N/A'}
+                      {hasProgress ? `${safeProgress}%` : 'N/A'}
                     </strong>
                   </div>
 
                   <div className="message-operation-panel__progress-track">
                     <div
                       className="message-operation-panel__progress-fill"
-                      style={{
-                        width: `${safeProgress}%`,
-                      }}
+                      style={{ width: `${safeProgress}%` }}
                     />
                   </div>
                 </div>
@@ -1123,7 +1173,7 @@ function MessageOperationPanel({
   }
 
   // =========================================
-  // EVENT TIMELINE
+  // MESSAGE EVENT TIMELINE
   // =========================================
 
   function renderMessageTimeline() {
@@ -1165,18 +1215,14 @@ function MessageOperationPanel({
                 {formatEventType(messageEvent.event_type)}
               </strong>
 
-              <span>
-                {formatDate(messageEvent.happened_at)}
-              </span>
+              <span>{formatDate(messageEvent.happened_at)}</span>
 
               {messageEvent.description && (
                 <p>{messageEvent.description}</p>
               )}
 
               <div className="message-operation-panel__event-metadata">
-                <span>
-                  Event type ID: {messageEvent.type_id}
-                </span>
+                <span>Event type ID: {messageEvent.type_id}</span>
 
                 {messageEvent.error_code !== null && (
                   <span className="status-warning">
@@ -1188,9 +1234,7 @@ function MessageOperationPanel({
               {messageEvent.iridium_message_uuid && (
                 <div className="message-operation-panel__event-technical">
                   <span>Iridium message UID</span>
-                  <strong>
-                    {messageEvent.iridium_message_uuid}
-                  </strong>
+                  <strong>{messageEvent.iridium_message_uuid}</strong>
                 </div>
               )}
 
@@ -1214,12 +1258,13 @@ function MessageOperationPanel({
   function renderMessageSummary(message: Message) {
     const isExpanded = expandedMessageUid === message.uid;
     const isUpstream = message.direction === 'upstream';
+    const isUnseen =
+      message.direction === 'downstream' &&
+      unseenMessageIds.includes(message.uid);
 
     return (
       <article
-        className={`message-operation-panel__message ${
-          isExpanded ? 'expanded' : ''
-        }`}
+        className={`message-operation-panel__message ${isExpanded ? 'expanded' : ''} ${isUnseen ? 'unseen' : ''}`}
         key={message.uid}
       >
         <button
@@ -1241,6 +1286,15 @@ function MessageOperationPanel({
               <span className="message-operation-panel__direction-tag">
                 {isUpstream ? 'UPSTREAM' : 'DOWNSTREAM'}
               </span>
+
+              {isUnseen && (
+                <span
+                  className="message-operation-panel__unseen-badge"
+                  aria-label="Unseen message"
+                >
+                  UNSEEN
+                </span>
+              )}
             </div>
 
             <span>{formatDate(message.created_at)}</span>
@@ -1316,9 +1370,7 @@ function MessageOperationPanel({
                 type="button"
                 className="message-operation-panel__date-group-toggle"
                 aria-expanded={!isCollapsed}
-                onClick={() =>
-                  handleToggleDateGroup(group.key)
-                }
+                onClick={() => handleToggleDateGroup(group.key)}
               >
                 <span className="message-operation-panel__date-group-title">
                   <span className="message-operation-panel__date-chevron">
@@ -1330,9 +1382,7 @@ function MessageOperationPanel({
 
                 <span className="message-operation-panel__date-count">
                   {group.messages.length}
-                  {group.messages.length === 1
-                    ? ' message'
-                    : ' messages'}
+                  {group.messages.length === 1 ? ' message' : ' messages'}
                 </span>
               </button>
 
@@ -1349,6 +1399,390 @@ function MessageOperationPanel({
   }
 
   // =========================================
+  // TASK RESULT LIST
+  // =========================================
+
+  function renderTaskResults() {
+    if (pendingTasks.length === 0 && taskResults.length === 0) {
+      return (
+        <div className="message-operation-panel__empty-state">
+          No task activity available for this Beacon yet.
+          <p>
+            Submitted tasks will appear here as Pending. Their results
+            will appear when the Beacon responds.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="message-operation-panel__history-groups">
+        {pendingTasks.map((task) => (
+          <article
+            className="message-operation-panel__message"
+            key={task.taskUid}
+          >
+            <div className="message-operation-panel__expanded-details">
+              <div className="message-operation-panel__message-top">
+                <div className="message-operation-panel__message-identity">
+                  <strong>
+                    {task.taskType === 11
+                      ? 'OBC RESET'
+                      : `TASK TYPE ${task.taskType}`}
+                  </strong>
+
+                  <span className="message-operation-panel__direction-tag status-warning">
+                    PENDING
+                  </span>
+                </div>
+
+                <span>{formatDate(task.submittedAt)}</span>
+              </div>
+
+              <div className="message-operation-panel__detail-grid">
+                <div>
+                  <span>Task UID</span>
+                  <strong className="message-operation-panel__uid">
+                    {task.taskUid}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Operation ID</span>
+                  <strong>{task.operationId}</strong>
+                </div>
+
+                <div>
+                  <span>Task type</span>
+                  <strong>{task.taskType}</strong>
+                </div>
+
+                <div>
+                  <span>Submitted</span>
+                  <strong>{formatDate(task.submittedAt)}</strong>
+                </div>
+              </div>
+
+              <div className="message-operation-panel__task-result">
+                <strong>WAITING FOR TASK RESULT</strong>
+                <p>
+                  The task was submitted successfully. No matching
+                  task result has been received by this dashboard yet.
+                </p>
+              </div>
+            </div>
+          </article>
+        ))}
+
+        {taskResults.map((task) => {
+          const failed = Boolean(task.error_description?.trim());
+
+          const matchingSubmittedTask = beaconSubmittedTasks.find(
+            (submittedTask) =>
+              submittedTask.operationId === String(task.operation_ID)
+          );
+
+          return (
+            <article
+              className="message-operation-panel__message"
+              key={task.uid}
+            >
+              <div className="message-operation-panel__expanded-details">
+                <div className="message-operation-panel__message-top">
+                  <div className="message-operation-panel__message-identity">
+                    <strong>
+                      {task.task_type === 11
+                        ? 'OBC RESET'
+                        : `TASK TYPE ${task.task_type}`}
+                    </strong>
+
+                    <span
+                      className={`message-operation-panel__direction-tag ${
+                        failed ? 'status-warning' : 'status-good'
+                      }`}
+                    >
+                      {failed ? 'ERROR REPORTED' : 'RESPONSE RECEIVED'}
+                    </span>
+                  </div>
+
+                  <span>{formatDate(task.created_at)}</span>
+                </div>
+
+                <div className="message-operation-panel__detail-grid">
+                  <div>
+                    <span>Task result UID</span>
+                    <strong className="message-operation-panel__uid">
+                      {task.uid}
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Operation ID</span>
+                    <strong>{formatValue(task.operation_ID)}</strong>
+                  </div>
+
+                  <div>
+                    <span>Task type</span>
+                    <strong>{task.task_type}</strong>
+                  </div>
+
+                  <div>
+                    <span>Payload length</span>
+                    <strong>
+                      {formatValue(task.payload_length)} bytes
+                    </strong>
+                  </div>
+
+                  <div>
+                    <span>Payload CRC</span>
+                    <strong>{formatValue(task.payload_crc)}</strong>
+                  </div>
+
+                  {matchingSubmittedTask && (
+                    <div>
+                      <span>Original task UID</span>
+                      <strong className="message-operation-panel__uid">
+                        {matchingSubmittedTask.taskUid}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+
+                {task.payload && (
+                  <div className="message-operation-panel__payload-detail">
+                    <span>RESULT PAYLOAD</span>
+                    <p>{task.payload}</p>
+                  </div>
+                )}
+
+                {task.error_description && (
+                  <div className="message-operation-panel__task-warning">
+                    <strong>Error description</strong>
+                    <p>{task.error_description}</p>
+                  </div>
+                )}
+
+                {!failed && (
+                  <div className="message-operation-panel__task-result">
+                    <strong>RESPONSE RECEIVED</strong>
+                    <p>
+                      A matching task result has been received. This
+                      confirms that a response arrived, but does not
+                      independently confirm that the OBC physically
+                      completed the requested operation.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  }
+
+  // =========================================
+  // UPSTREAM MESSAGE COMPOSER
+  // =========================================
+
+  function renderMessageComposer() {
+    return (
+      <div className="message-operation-panel__upstream-content">
+        <form
+          className="message-operation-panel__compose"
+          onSubmit={handleSendMessage}
+        >
+          <label htmlFor="upstream-message">
+            MESSAGE PAYLOAD
+          </label>
+
+          <textarea
+            id="upstream-message"
+            value={payload}
+            onChange={(event) => setPayload(event.target.value)}
+            placeholder="Enter message payload..."
+          />
+
+          <div className="message-operation-panel__compose-footer">
+            <div className="message-operation-panel__custom-id">
+              <label htmlFor="upstream-custom-id">
+                CUSTOM ID (OPTIONAL)
+              </label>
+
+              <input
+                id="upstream-custom-id"
+                type="text"
+                inputMode="numeric"
+                value={customId}
+                onChange={(event) => setCustomId(event.target.value)}
+                placeholder="Customer-assigned reference"
+              />
+
+              <span className="message-operation-panel__custom-id-help">
+                An optional reference used to identify your message.
+              </span>
+            </div>
+
+            <button
+              type="submit"
+              className="message-operation-panel__send-button"
+              disabled={!payload.trim() || sending}
+            >
+              {sending ? 'SENDING...' : 'SEND MESSAGE'}
+            </button>
+          </div>
+
+          {sendStatus && (
+            <p
+              className={`message-operation-panel__send-status ${
+                sendStatusIsError ? 'error' : 'success'
+              }`}
+            >
+              {sendStatus}
+            </p>
+          )}
+        </form>
+
+        <div className="message-operation-panel__delivery">
+          <div>
+            <span>OUTGOING MESSAGES</span>
+            <strong>{upstreamMessages.length}</strong>
+          </div>
+
+          <p>
+            {upstreamMessages.length > 0
+              ? 'Outgoing messages are included in Message History. Select one there to inspect its event timeline.'
+              : 'No outgoing messages available.'}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================
+  // UPSTREAM TASK OPERATIONS
+  // =========================================
+
+  function renderTaskOperations() {
+    return (
+      <div className="message-operation-panel__upstream-content">
+        <div className="message-operation-panel__task-card">
+          <div className="message-operation-panel__task-heading">
+            <div>
+              <span className="message-operation-panel__task-category">
+                BEACON TASK
+              </span>
+
+              <h4>OBC Reset</h4>
+
+              <p>
+                Submit a reset instruction to the selected Beacon's
+                Onboard Computer.
+              </p>
+            </div>
+
+            <span className="message-operation-panel__task-icon">
+              ↻
+            </span>
+          </div>
+
+          <div className="message-operation-panel__task-information">
+            <div>
+              <span>TARGET BEACON</span>
+              <strong>{beacon.alias || 'Unnamed Beacon'}</strong>
+            </div>
+
+            <div>
+              <span>BEACON UID</span>
+              <strong className="message-operation-panel__uid">
+                {beacon.uid}
+              </strong>
+            </div>
+
+            <div>
+              <span>TASK TYPE</span>
+              <strong>11 — OBC Reset</strong>
+            </div>
+
+            <div>
+              <span>DIRECTION</span>
+              <strong>UPSTREAM</strong>
+            </div>
+          </div>
+
+          <div className="message-operation-panel__task-warning">
+            <strong>
+              Important
+
+              <InfoTooltip
+                label="Important information about OBC Reset"
+                content="This submits a real reset task to the selected Beacon. Only submit it when authorised and ready. Submitting the task does not confirm that the OBC has completed the reset. Check the downstream Task Results tab for the reported result. This operation does not clear message history."
+              />
+            </strong>
+          </div>
+
+          <button
+            type="button"
+            className="message-operation-panel__reset-button"
+            onClick={handleOBCReset}
+            disabled={
+              resettingOBC || beacon.status !== 'activated'
+            }
+          >
+            {resettingOBC
+              ? 'SUBMITTING TASK...'
+              : 'SUBMIT OBC RESET'}
+          </button>
+
+          {beacon.status !== 'activated' && (
+            <p className="message-operation-panel__send-status error">
+              This Beacon is not activated. Task submission is disabled.
+            </p>
+          )}
+
+          {resetStatus && (
+            <div
+              className={`message-operation-panel__task-result ${
+                resetStatusIsError ? 'error' : 'success'
+              }`}
+            >
+              <strong>
+                {resetStatusIsError
+                  ? 'TASK SUBMISSION NOT COMPLETED'
+                  : 'TASK SUBMITTED'}
+              </strong>
+
+              <p>{resetStatus}</p>
+
+              {resetResponse && (
+                <div className="message-operation-panel__task-result-details">
+                  <div>
+                    <span>Task UID</span>
+                    <strong>{resetResponse.taskUid}</strong>
+                  </div>
+
+                  <div>
+                    <span>Operation ID</span>
+                    <strong>{resetResponse.operationId}</strong>
+                  </div>
+                </div>
+              )}
+
+              {!resetStatusIsError && (
+                <p className="message-operation-panel__task-result-note">
+                  ANT61 accepted the submission. This does not confirm
+                  that the OBC has completed the reset. Check the
+                  Downstream Task Results tab for its response.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================
   // RENDER COMPONENT
   // =========================================
 
@@ -1356,11 +1790,9 @@ function MessageOperationPanel({
     <aside
       ref={panelRef}
       className="dashboard__mission message-operation-panel"
-      style={
-        {
-          '--upstream-size': `${upstreamSize}%`,
-        } as CSSProperties
-      }
+      style={{
+        '--upstream-size': `${upstreamSize}%`,
+      } as CSSProperties}
     >
       <header className="message-operation-panel__header">
         <div>
@@ -1405,14 +1837,16 @@ function MessageOperationPanel({
         </div>
       </header>
 
+      {/* DOWNSTREAM */}
+
       <section className="message-operation-panel__downstream">
         <div className="message-operation-panel__section-header">
           <div>
             <h3>DOWNSTREAM</h3>
 
             <p className="message-operation-panel__section-description">
-              Incoming messages travelling from the satellite towards
-              Mission Control.
+              Incoming messages and task results travelling from the
+              satellite towards Mission Control.
             </p>
           </div>
 
@@ -1443,24 +1877,80 @@ function MessageOperationPanel({
             Message History
             <span>{messages.length}</span>
           </button>
+
+          <button
+            type="button"
+            className={`message-operation-panel__tab ${
+              activeTab === 'taskResults' ? 'active' : ''
+            }`}
+            onClick={() => handleTabChange('taskResults')}
+          >
+            Task Results
+            <span>{pendingTasks.length + taskResults.length}</span>
+          </button>
         </div>
 
         <div className="message-operation-panel__message-content">
-          {messageError && (
+          {messageError && activeTab !== 'taskResults' && (
             <p className="message-operation-panel__error">
               {messageError}
             </p>
           )}
 
-          {loadingMessages ? (
+          {activeTab === 'taskResults' ? (
+            renderTaskResults()
+          ) : loadingMessages ? (
             <div className="message-operation-panel__empty-state">
               Loading messages...
             </div>
           ) : activeTab === 'incoming' ? (
-            renderMessageGroups(
-              incomingGroups,
-              'No incoming messages available.'
-            )
+            <>
+              <div className="message-operation-panel__incoming-toolbar">
+                <div className="message-operation-panel__incoming-view-label">
+                  <strong>
+                    {showAllIncoming ? 'ALL INCOMING MESSAGES' : 'UNSEEN MESSAGES'}
+                  </strong>
+                  <span>
+                    {showAllIncoming
+                      ? `${downstreamMessages.length} total`
+                      : `${visibleIncomingMessages.length} unseen`}
+                  </span>
+                </div>
+
+                <div className="message-operation-panel__incoming-actions">
+                  <button
+                    type="button"
+                    className="message-operation-panel__mark-all-seen"
+                    onClick={handleMarkAllIncomingSeen}
+                    disabled={unseenIncomingMessages.length === 0}
+                    title="Mark every currently unseen incoming message as seen"
+                  >
+                    MARK ALL SEEN
+                    <span>{unseenIncomingMessages.length}</span>
+                  </button>
+
+                  <label className="message-operation-panel__see-all-toggle">
+                    <span>SEE ALL</span>
+                    <input
+                      type="checkbox"
+                      checked={showAllIncoming}
+                      onChange={(event) =>
+                        setShowAllIncoming(event.target.checked)
+                      }
+                      aria-label="Show all incoming messages"
+                    />
+                    <span className="message-operation-panel__see-all-slider" />
+                  </label>
+                </div>
+              </div>
+
+              {renderMessageGroups(
+                incomingGroups,
+                showAllIncoming
+                  ? 'No incoming messages available.'
+                  : 'No unseen incoming messages. Turn on SEE ALL to view all incoming messages.'
+              )}
+            </>
           ) : (
             renderMessageGroups(
               historyGroups,
@@ -1469,6 +1959,8 @@ function MessageOperationPanel({
           )}
         </div>
       </section>
+
+      {/* RESIZE HANDLE */}
 
       <div
         className="message-operation-panel__resize-handle"
@@ -1488,13 +1980,16 @@ function MessageOperationPanel({
         onKeyDown={handleResizeKeyboard}
       />
 
+      {/* UPSTREAM */}
+
       <section className="message-operation-panel__upstream">
         <div className="message-operation-panel__section-header">
           <div>
             <h3>UPSTREAM</h3>
 
             <p className="message-operation-panel__section-description">
-              Send a message from Mission Control towards the satellite OBC.
+              Send messages and task instructions from Mission Control
+              towards the satellite OBC.
             </p>
           </div>
 
@@ -1503,79 +1998,31 @@ function MessageOperationPanel({
           </span>
         </div>
 
-        <div className="message-operation-panel__upstream-content">
-          <form
-            className="message-operation-panel__compose"
-            onSubmit={handleSendMessage}
+        <div className="message-operation-panel__tabs">
+          <button
+            type="button"
+            className={`message-operation-panel__tab ${
+              activeUpstreamTab === 'messages' ? 'active' : ''
+            }`}
+            onClick={() => handleUpstreamTabChange('messages')}
           >
-            <label htmlFor="upstream-message">
-              MESSAGE PAYLOAD
-            </label>
+            Send Messages
+          </button>
 
-            <textarea
-              id="upstream-message"
-              value={payload}
-              onChange={(event) =>
-                setPayload(event.target.value)
-              }
-              placeholder="Enter message payload..."
-            />
-
-            <div className="message-operation-panel__compose-footer">
-              <div className="message-operation-panel__custom-id">
-                <label htmlFor="upstream-custom-id">
-                  CUSTOM ID (OPTIONAL)
-                </label>
-
-                <input
-                  id="upstream-custom-id"
-                  type="text"
-                  inputMode="numeric"
-                  value={customId}
-                  onChange={(event) =>
-                    setCustomId(event.target.value)
-                  }
-                  placeholder="Customer-assigned reference"
-                />
-
-                <span className="message-operation-panel__custom-id-help">
-                  An optional reference used to identify your message.
-                </span>
-              </div>
-
-              <button
-                type="submit"
-                className="message-operation-panel__send-button"
-                disabled={!payload.trim() || sending}
-              >
-                {sending ? 'SENDING...' : 'SEND MESSAGE'}
-              </button>
-            </div>
-
-            {sendStatus && (
-              <p
-                className={`message-operation-panel__send-status ${
-                  sendStatusIsError ? 'error' : 'success'
-                }`}
-              >
-                {sendStatus}
-              </p>
-            )}
-          </form>
-
-          <div className="message-operation-panel__delivery">
-            <div>
-              <span>OUTGOING MESSAGES</span>
-              <strong>{upstreamMessages.length}</strong>
-            </div>
-
-            <p>
-              {upstreamMessages.length > 0
-                ? 'Outgoing messages are included in Message History. Select one there to inspect its event timeline.'
-                : 'No outgoing messages available.'}
-            </p>
-          </div>
+          <button
+            type="button"
+            className={`message-operation-panel__tab ${
+              activeUpstreamTab === 'tasks' ? 'active' : ''
+            }`}
+            onClick={() => handleUpstreamTabChange('tasks')}
+          >
+            Tasks
+          </button>
         </div>
+
+        {activeUpstreamTab === 'messages'
+          ? renderMessageComposer()
+          : renderTaskOperations()}
       </section>
     </aside>
   );

@@ -19,6 +19,7 @@ import {
   Collapse,
   FormControlLabel,
   Switch,
+  Badge,
 } from '@mui/material';
 
 import type { SelectChangeEvent } from '@mui/material/Select';
@@ -28,6 +29,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import SatelliteAltIcon from '@mui/icons-material/SatelliteAlt';
 import GroupsIcon from '@mui/icons-material/Groups';
 import RocketLaunchIcon from '@mui/icons-material/RocketLaunch';
+import NotificationsActiveIcon from '@mui/icons-material/NotificationsActive';
 
 import type { Beacon } from '../api/telemetry';
 
@@ -56,6 +58,9 @@ interface BeaconPanelProps {
   hideOtherBeacons: boolean;
   onHideOtherBeaconsChange: (checked: boolean) => void;
 
+  // Number of unseen incoming messages for each Beacon.
+  unseenCountsByBeacon?: Record<string, number>;
+
   loading: boolean;
   error: string | null;
 }
@@ -78,6 +83,7 @@ function BeaconPanel({
   onClearSelection,
   hideOtherBeacons,
   onHideOtherBeaconsChange,
+  unseenCountsByBeacon = {},
   loading,
   error,
 }: BeaconPanelProps) {
@@ -216,6 +222,10 @@ function BeaconPanel({
     const isSelected = selectedBeaconUid === beacon.uid;
     const isHovered = hoveredBeaconUid === beacon.uid;
 
+    // Get the number of unseen messages for this Beacon.
+    const unseenCount = unseenCountsByBeacon[beacon.uid] ?? 0;
+    const hasUnseenMessages = unseenCount > 0;
+
     return (
       <ListItemButton
         key={beacon.uid}
@@ -296,23 +306,73 @@ function BeaconPanel({
           </Typography>
         </Box>
 
-        <Chip
-          label={beacon.status}
-          size="small"
+        {/* STATUS AND NOTIFICATION INDICATOR */}
+        <Box
           sx={{
-            height: 21,
-            fontSize: 10,
-            textTransform: 'capitalize',
-            color:
-              beacon.status === 'activated'
-                ? '#8ED6A5'
-                : '#E5A0A0',
-            backgroundColor:
-              beacon.status === 'activated'
-                ? 'rgba(80, 180, 110, 0.12)'
-                : 'rgba(220, 90, 90, 0.12)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1,
+            flexShrink: 0,
           }}
-        />
+        >
+          {/* Numbered unseen incoming message indicator */}
+          {hasUnseenMessages && (
+            <Badge
+              badgeContent={unseenCount}
+              color="error"
+              max={99}
+              overlap="circular"
+              anchorOrigin={{
+                vertical: 'top',
+                horizontal: 'right',
+              }}
+              sx={{
+                '& .MuiBadge-badge': {
+                  fontSize: 9,
+                  fontWeight: 800,
+                  minWidth: 16,
+                  height: 16,
+                  padding: '0 4px',
+                  borderRadius: '10px',
+                  border: '1px solid #171B22',
+                  top: 0,
+                  right: -5,
+                  boxShadow: '0 0 5px rgba(244, 67, 54, 0.35)',
+                },
+              }}
+            >
+              <NotificationsActiveIcon
+                titleAccess={`${unseenCount} unseen incoming ${
+                  unseenCount === 1 ? 'message' : 'messages'
+                }`}
+                sx={{
+                  color: accentYellow,
+                  fontSize: 19,
+                  filter: 'drop-shadow(0 0 4px rgba(242, 205, 88, 0.35))',
+                }}
+              />
+            </Badge>
+          )}
+
+          {/* Existing Beacon status */}
+          <Chip
+            label={beacon.status}
+            size="small"
+            sx={{
+              height: 21,
+              fontSize: 10,
+              textTransform: 'capitalize',
+              color:
+                beacon.status === 'activated'
+                  ? '#8ED6A5'
+                  : '#E5A0A0',
+              backgroundColor:
+                beacon.status === 'activated'
+                  ? 'rgba(80, 180, 110, 0.12)'
+                  : 'rgba(220, 90, 90, 0.12)',
+            }}
+          />
+        </Box>
       </ListItemButton>
     );
   };

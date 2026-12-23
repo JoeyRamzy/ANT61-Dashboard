@@ -3,6 +3,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const http = require('http');
+const crypto = require('crypto');
 const { WebSocketServer, WebSocket } = require('ws');
 
 const {
@@ -12,6 +13,10 @@ const {
 const {
   subscribeToMessages,
 } = require('./services/messageSubscriptionService');
+
+const {
+  subscribeToTaskResults,
+} = require('./services/taskSubscriptionService');
 
 // Load .env from the main project folder
 require('dotenv').config({
@@ -35,6 +40,35 @@ const telemetryWss = new WebSocketServer({
 const messagesWss = new WebSocketServer({
   noServer: true,
 });
+
+// =========================================
+// MOCK MESSAGE SUBSCRIBER REGISTRY
+// =========================================
+
+// Tracks frontend connections subscribed to each Beacon.
+// Used to deliver mock OBC messages during development.
+
+const mockMessageSubscribers = new Map();
+
+function addMockMessageSubscriber(beaconAlias, socket) {
+  if (!mockMessageSubscribers.has(beaconAlias)) {
+    mockMessageSubscribers.set(beaconAlias, new Set());
+  }
+
+  mockMessageSubscribers.get(beaconAlias).add(socket);
+}
+
+function removeMockMessageSubscriber(beaconAlias, socket) {
+  const subscribers = mockMessageSubscribers.get(beaconAlias);
+
+  if (!subscribers) return;
+
+  subscribers.delete(socket);
+
+  if (subscribers.size === 0) {
+    mockMessageSubscribers.delete(beaconAlias);
+  }
+}
 
 // =========================================
 // WEBSOCKET CONNECTION ROUTING
@@ -86,6 +120,100 @@ app.use('/api/satellites', require('./routes/satelliteRoutes'));
 app.use('/api/telemetry', require('./routes/telemetryRoutes'));
 app.use('/api/messages', require('./routes/messageRoutes'));
 app.use('/api/message-status', require('./routes/messageStatusRoutes'));
+
+app.use('/api/tasks', require('./routes/taskRoutes'));
+
+// =========================================
+// MOCK OBC MESSAGE (DEVELOPMENT ONLY)
+// =========================================
+
+app.post('/api/test/mock-obc-message', (req, res) => {
+  const { beaconAlias, beaconUid } = req.body;
+
+  if (
+    typeof beaconAlias !== 'string' ||
+    !beaconAlias.trim() ||
+    typeof beaconUid !== 'string' ||
+    !beaconUid.trim()
+  ) {
+    return res.status(400).json({
+      success: false,
+      message: 'A Beacon alias and Beacon UID are required.',
+    });
+  }
+
+  const alias = beaconAlias.trim();
+  const uid = beaconUid.trim();
+
+  const messageUid = crypto.randomUUID();
+  const now = new Date().toISOString();
+
+  const payload =
+    'MOCK OBC MESSAGE: System check completed successfully.';
+
+  const mockMessage = {
+    uid: messageUid,
+    created_at: now,
+    updated_at: now,
+    beacon_uid: uid,
+
+    custom_id: `MOCK-${Date.now()}`,
+
+    direction: 'downstream',
+
+    payload_crc: null,
+    payload_length: Buffer.byteLength(payload, 'utf8'),
+    payload_string: payload,
+    payload_bytes: null,
+
+    whole_crc_validated: true,
+
+    duplicate_amount: 0,
+    killed: false,
+
+    current_node: 'mission_control',
+
+    mission_control_progress: 100,
+    ant61_cloud_progress: 100,
+    relay_ground_station_progress: 100,
+    relay_constellation_progress: 100,
+    beacon_node_progress: 100,
+    obc_progress: 100,
+  };
+
+  const subscribers = mockMessageSubscribers.get(alias);
+
+  let deliveredTo = 0;
+
+  if (subscribers) {
+    const response = JSON.stringify({
+      type: 'messages',
+      beaconAlias: alias,
+      data: [mockMessage],
+    });
+
+    subscribers.forEach((socket) => {
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.send(response);
+        deliveredTo++;
+      }
+    });
+  }
+
+  console.log('Mock OBC message generated:', {
+    messageUid,
+    beaconAlias: alias,
+    beaconUid: uid,
+    deliveredTo,
+  });
+
+  return res.json({
+    success: true,
+    message: 'Mock OBC message generated.',
+    data: mockMessage,
+    deliveredTo,
+  });
+});
 
 // =========================================
 // HEALTH CHECK
@@ -201,21 +329,24 @@ telemetryWss.on('connection', (socket) => {
 // =========================================
 // MESSAGE WEBSOCKET
 // Supports multiple Beacon subscriptions
-// on one frontend WebSocket connection.
+// and task-result subscriptions on one connection.
 // =========================================
 
 messagesWss.on('connection', (socket) => {
   console.log('Frontend connected to messages WebSocket.');
 
-  // Store subscriptions using Beacon alias as the key.
+  // Store message subscriptions using Beacon alias as the key.
   const subscriptions = new Map();
+
+  // Store task-result subscriptions using Beacon alias as the key.
+  const taskSubscriptions = new Map();
 
   socket.on('message', (message) => {
     try {
       const request = JSON.parse(message.toString());
 
       // -------------------------------------
-      // SUBSCRIBE TO A BEACON
+      // SUBSCRIBE TO A BEACON'S MESSAGES
       // -------------------------------------
 
       if (request.type === 'subscribe') {
@@ -237,7 +368,12 @@ messagesWss.on('connection', (socket) => {
         if (subscriptions.has(beaconAlias)) {
           subscriptions.get(beaconAlias)();
           subscriptions.delete(beaconAlias);
+
+          removeMockMessageSubscriber(beaconAlias, socket);
         }
+
+        // Register this frontend connection for mock messages.
+        addMockMessageSubscriber(beaconAlias, socket);
 
         console.log(
           `Starting message subscription for Beacon: ${beaconAlias}`
@@ -283,7 +419,7 @@ messagesWss.on('connection', (socket) => {
       }
 
       // -------------------------------------
-      // UNSUBSCRIBE FROM A BEACON
+      // UNSUBSCRIBE FROM A BEACON'S MESSAGES
       // -------------------------------------
 
       if (request.type === 'unsubscribe') {
@@ -293,6 +429,8 @@ messagesWss.on('connection', (socket) => {
           subscriptions.get(beaconAlias)();
           subscriptions.delete(beaconAlias);
 
+          removeMockMessageSubscriber(beaconAlias, socket);
+
           console.log(
             `Stopped message subscription for Beacon: ${beaconAlias}`
           );
@@ -300,6 +438,99 @@ messagesWss.on('connection', (socket) => {
 
         socket.send(JSON.stringify({
           type: 'unsubscribed',
+          beaconAlias,
+        }));
+
+        return;
+      }
+
+      // -------------------------------------
+      // SUBSCRIBE TO TASK RESULTS
+      // -------------------------------------
+
+      if (request.type === 'subscribeTaskResults') {
+        if (
+          typeof request.beaconAlias !== 'string' ||
+          !request.beaconAlias.trim()
+        ) {
+          socket.send(JSON.stringify({
+            type: 'error',
+            message: 'A valid Beacon alias is required for task results.',
+          }));
+
+          return;
+        }
+
+        const beaconAlias = request.beaconAlias.trim();
+
+        // Replace an existing task subscription for this Beacon.
+        if (taskSubscriptions.has(beaconAlias)) {
+          taskSubscriptions.get(beaconAlias)();
+          taskSubscriptions.delete(beaconAlias);
+        }
+
+        console.log(
+          `Starting task-result subscription for Beacon: ${beaconAlias}`
+        );
+
+        const unsubscribe = subscribeToTaskResults(
+          beaconAlias,
+
+          (records) => {
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({
+                type: 'taskResults',
+                beaconAlias,
+                data: records,
+              }));
+            }
+          },
+
+          (error) => {
+            console.error(
+              `Task-result subscription error for Beacon ${beaconAlias}:`,
+              error
+            );
+
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({
+                type: 'error',
+                beaconAlias,
+                subscription: 'taskResults',
+                message: error.message || 'Task-result subscription failed.',
+              }));
+            }
+          }
+        );
+
+        taskSubscriptions.set(beaconAlias, unsubscribe);
+
+        socket.send(JSON.stringify({
+          type: 'taskResultsSubscribed',
+          beaconAlias,
+        }));
+
+        return;
+      }
+
+      // -------------------------------------
+      // UNSUBSCRIBE FROM TASK RESULTS
+      // -------------------------------------
+
+      if (request.type === 'unsubscribeTaskResults') {
+        const beaconAlias = request.beaconAlias;
+
+        if (taskSubscriptions.has(beaconAlias)) {
+          taskSubscriptions.get(beaconAlias)();
+          taskSubscriptions.delete(beaconAlias);
+
+          console.log(
+            `Stopped task-result subscription for Beacon: ${beaconAlias}`
+          );
+        }
+
+        socket.send(JSON.stringify({
+          type: 'taskResultsUnsubscribed',
           beaconAlias,
         }));
 
@@ -332,11 +563,20 @@ messagesWss.on('connection', (socket) => {
   // -------------------------------------
 
   socket.on('close', () => {
-    subscriptions.forEach((unsubscribe) => {
+    // Clean up message subscriptions and mock registrations.
+    subscriptions.forEach((unsubscribe, beaconAlias) => {
+      removeMockMessageSubscriber(beaconAlias, socket);
       unsubscribe();
     });
 
     subscriptions.clear();
+
+    // Clean up task-result subscriptions.
+    taskSubscriptions.forEach((unsubscribe) => {
+      unsubscribe();
+    });
+
+    taskSubscriptions.clear();
 
     console.log('Frontend disconnected from messages WebSocket.');
   });

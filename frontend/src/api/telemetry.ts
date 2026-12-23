@@ -177,6 +177,35 @@ export interface MessageEvent {
 }
 
 // =========================================
+// OBC RESET TASK
+// =========================================
+
+export interface OBCResetRequest {
+  beaconUid: string;
+}
+
+export interface OBCResetResponse {
+  taskUid: string;
+  operationId: string;
+}
+
+// =========================================
+// TASK RESULT
+// =========================================
+
+// A downstream response received after a task is processed.
+export interface TaskResult {
+  uid: string;
+  created_at: string;
+  operation_ID: string | number;
+  payload_length: number;
+  payload_crc: string | number | null;
+  payload: string | null;
+  error_description: string | null;
+  task_type: number;
+}
+
+// =========================================
 // API RESPONSE TYPES
 // =========================================
 
@@ -332,6 +361,29 @@ export async function sendMessage(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(message),
+    }
+  );
+
+  return response.data;
+}
+
+// =========================================
+// SEND UPSTREAM OBC RESET TASK
+// =========================================
+
+// Submit an OBC Reset task to a Beacon.
+// This confirms task submission, not task completion.
+export async function sendOBCReset(
+  request: OBCResetRequest
+): Promise<OBCResetResponse> {
+  const response = await fetchAPI<APIResponse<OBCResetResponse>>(
+    `${API_BASE_URL}/tasks/obc-reset`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(request),
     }
   );
 
