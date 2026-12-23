@@ -45,9 +45,6 @@ type CrcStatus = {
 // TEMPORARY MOCK SATELLITE DATA
 // =========================================
 
-// Set to true to enable mock Satellite data.
-// Set to false to use only real ANT61 API data.
-
 const USE_MOCK_SATELLITE_DATA = true;
 
 const MOCK_SATELLITE: Satellite = {
@@ -198,11 +195,9 @@ function TelemetryPanel({
 
         if (!cancelled) {
           if (data) {
-            // Use real Satellite data when available.
             setSatellite(data);
             setIsMockSatellite(false);
           } else if (USE_MOCK_SATELLITE_DATA) {
-            // API returned no Satellite record.
             setSatellite(MOCK_SATELLITE);
             setIsMockSatellite(true);
           } else {
@@ -212,7 +207,6 @@ function TelemetryPanel({
       } catch (error) {
         if (!cancelled) {
           if (USE_MOCK_SATELLITE_DATA) {
-            // API threw an error, so use mock data for testing.
             setSatellite(MOCK_SATELLITE);
             setIsMockSatellite(true);
             setSatelliteError(null);
@@ -988,20 +982,6 @@ function TelemetryPanel({
                       <span>Planned Mission Duration</span>
                       <strong>
                         {formatValue(satellite.orbit_p_missionDuration, 2)}
-                      </strong>
-                    </div>
-
-                    <div className="telemetry-panel__data-item">
-                      <span>Record Created</span>
-                      <strong>
-                        {formatTimestamp(satellite.created_at)}
-                      </strong>
-                    </div>
-
-                    <div className="telemetry-panel__data-item">
-                      <span>Last Updated</span>
-                      <strong>
-                        {formatTimestamp(satellite.updated_at)}
                       </strong>
                     </div>
 

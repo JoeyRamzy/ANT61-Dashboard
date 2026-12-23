@@ -21,7 +21,10 @@ require('dotenv').config({
 const app = express();
 const PORT = process.env.PORT || 3001;
 
-// Create HTTP server
+// =========================================
+// HTTP SERVER
+// =========================================
+
 const server = http.createServer(app);
 
 // Create WebSocket servers without directly attaching them to HTTP
@@ -33,7 +36,10 @@ const messagesWss = new WebSocketServer({
   noServer: true,
 });
 
-// Route incoming WebSocket connections to the correct server
+// =========================================
+// WEBSOCKET CONNECTION ROUTING
+// =========================================
+
 server.on('upgrade', (request, socket, head) => {
   try {
     const pathname = new URL(
@@ -61,21 +67,30 @@ server.on('upgrade', (request, socket, head) => {
   }
 });
 
-// Middleware
+// =========================================
+// MIDDLEWARE
+// =========================================
+
 app.use(cors({
   origin: 'http://localhost:5173',
 }));
 
 app.use(express.json());
 
-// API routes
+// =========================================
+// API ROUTES
+// =========================================
+
 app.use('/api/beacons', require('./routes/beaconRoutes'));
 app.use('/api/satellites', require('./routes/satelliteRoutes'));
 app.use('/api/telemetry', require('./routes/telemetryRoutes'));
 app.use('/api/messages', require('./routes/messageRoutes'));
 app.use('/api/message-status', require('./routes/messageStatusRoutes'));
 
-// Health check
+// =========================================
+// HEALTH CHECK
+// =========================================
+
 app.get('/api/health', (req, res) => {
   res.json({
     status: 'OK',
@@ -83,7 +98,10 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Handle unknown routes
+// =========================================
+// HANDLE UNKNOWN ROUTES
+// =========================================
+
 app.use((req, res) => {
   res.status(404).json({
     message: 'API endpoint not found.',
@@ -91,9 +109,9 @@ app.use((req, res) => {
   });
 });
 
-// ------------------------------------------
+// =========================================
 // TELEMETRY WEBSOCKET
-// ------------------------------------------
+// =========================================
 
 telemetryWss.on('connection', (socket) => {
   console.log('Frontend connected to telemetry WebSocket.');
@@ -180,66 +198,121 @@ telemetryWss.on('connection', (socket) => {
   });
 });
 
-// ------------------------------------------
+// =========================================
 // MESSAGE WEBSOCKET
-// ------------------------------------------
+// Supports multiple Beacon subscriptions
+// on one frontend WebSocket connection.
+// =========================================
 
 messagesWss.on('connection', (socket) => {
   console.log('Frontend connected to messages WebSocket.');
 
-  let unsubscribe = null;
+  // Store subscriptions using Beacon alias as the key.
+  const subscriptions = new Map();
 
   socket.on('message', (message) => {
     try {
       const request = JSON.parse(message.toString());
 
-      if (request.type !== 'subscribe' || !request.beaconAlias) {
+      // -------------------------------------
+      // SUBSCRIBE TO A BEACON
+      // -------------------------------------
+
+      if (request.type === 'subscribe') {
+        if (
+          typeof request.beaconAlias !== 'string' ||
+          !request.beaconAlias.trim()
+        ) {
+          socket.send(JSON.stringify({
+            type: 'error',
+            message: 'A valid Beacon alias is required.',
+          }));
+
+          return;
+        }
+
+        const beaconAlias = request.beaconAlias.trim();
+
+        // Replace only the existing subscription for this Beacon.
+        if (subscriptions.has(beaconAlias)) {
+          subscriptions.get(beaconAlias)();
+          subscriptions.delete(beaconAlias);
+        }
+
+        console.log(
+          `Starting message subscription for Beacon: ${beaconAlias}`
+        );
+
+        const unsubscribe = subscribeToMessages(
+          beaconAlias,
+
+          (records) => {
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({
+                type: 'messages',
+                beaconAlias,
+                data: records,
+              }));
+            }
+          },
+
+          (error) => {
+            console.error(
+              `Message subscription error for Beacon ${beaconAlias}:`,
+              error
+            );
+
+            if (socket.readyState === WebSocket.OPEN) {
+              socket.send(JSON.stringify({
+                type: 'error',
+                beaconAlias,
+                message: error.message || 'Message subscription failed.',
+              }));
+            }
+          }
+        );
+
+        subscriptions.set(beaconAlias, unsubscribe);
+
         socket.send(JSON.stringify({
-          type: 'error',
-          message: 'Invalid message subscription request.',
+          type: 'subscribed',
+          beaconAlias,
         }));
 
         return;
       }
 
-      // Stop any existing subscription on this connection
-      if (unsubscribe) {
-        unsubscribe();
-        unsubscribe = null;
+      // -------------------------------------
+      // UNSUBSCRIBE FROM A BEACON
+      // -------------------------------------
+
+      if (request.type === 'unsubscribe') {
+        const beaconAlias = request.beaconAlias;
+
+        if (subscriptions.has(beaconAlias)) {
+          subscriptions.get(beaconAlias)();
+          subscriptions.delete(beaconAlias);
+
+          console.log(
+            `Stopped message subscription for Beacon: ${beaconAlias}`
+          );
+        }
+
+        socket.send(JSON.stringify({
+          type: 'unsubscribed',
+          beaconAlias,
+        }));
+
+        return;
       }
 
-      console.log(
-        `Starting message subscription for Beacon: ${request.beaconAlias}`
-      );
-
-      unsubscribe = subscribeToMessages(
-        request.beaconAlias,
-
-        (records) => {
-          if (socket.readyState === WebSocket.OPEN) {
-            socket.send(JSON.stringify({
-              type: 'messages',
-              beaconAlias: request.beaconAlias,
-              data: records,
-            }));
-          }
-        },
-
-        (error) => {
-          console.error('Message subscription error:', error);
-
-          if (socket.readyState === WebSocket.OPEN) {
-            socket.send(JSON.stringify({
-              type: 'error',
-              message: error.message || 'Message subscription failed.',
-            }));
-          }
-        }
-      );
+      // -------------------------------------
+      // INVALID REQUEST
+      // -------------------------------------
 
       socket.send(JSON.stringify({
-        type: 'subscribed',
-        beaconAlias: request.beaconAlias,
+        type: 'error',
+        message: 'Invalid message subscription request.',
       }));
 
     } catch (error) {
@@ -254,12 +327,16 @@ messagesWss.on('connection', (socket) => {
     }
   });
 
-  // Clean up the ANT61 subscription when frontend disconnects
+  // -------------------------------------
+  // CLEAN UP ALL SUBSCRIPTIONS
+  // -------------------------------------
+
   socket.on('close', () => {
-    if (unsubscribe) {
+    subscriptions.forEach((unsubscribe) => {
       unsubscribe();
-      unsubscribe = null;
-    }
+    });
+
+    subscriptions.clear();
 
     console.log('Frontend disconnected from messages WebSocket.');
   });
@@ -269,9 +346,9 @@ messagesWss.on('connection', (socket) => {
   });
 });
 
-// ------------------------------------------
+// =========================================
 // START SERVER
-// ------------------------------------------
+// =========================================
 
 server.listen(PORT, () => {
   console.log(`Backend running at http://localhost:${PORT}`);

@@ -1,5 +1,7 @@
+
 import {
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
@@ -10,6 +12,8 @@ import type {
   KeyboardEvent as ReactKeyboardEvent,
   CSSProperties,
 } from 'react';
+
+import { createPortal } from 'react-dom';
 
 import {
   getMessagesByBeacon,
@@ -22,8 +26,17 @@ import {
 
 import './MessageOperationPanel.css';
 
+interface OpenMessageRequest {
+  messageUid: string;
+  requestId: number;
+}
+
 interface MessageOperationPanelProps {
   beacon: Beacon;
+  notificationEnabled: boolean;
+  onNotificationEnabledChange: (enabled: boolean) => void;
+  openMessageRequest: OpenMessageRequest | null;
+  onMessageSeen: (beaconUid: string, messageUid: string) => void;
 }
 
 type DownstreamTab = 'incoming' | 'history';
@@ -33,6 +46,16 @@ interface MessageDateGroup {
   key: string;
   label: string;
   messages: Message[];
+}
+
+interface InfoTooltipProps {
+  label: string;
+  content: string;
+}
+
+interface TooltipPosition {
+  top: number;
+  left: number;
 }
 
 const WEBSOCKET_URL = 'ws://localhost:3001/ws/messages';
@@ -45,6 +68,157 @@ const progressStages = [
   { key: 'beacon_node_progress', label: 'Beacon' },
   { key: 'obc_progress', label: 'Onboard Computer' },
 ] as const;
+
+// =========================================
+// PORTAL INFORMATION TOOLTIP
+// =========================================
+
+function InfoTooltip({ label, content }: InfoTooltipProps) {
+  const tooltipId = useId();
+
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const [isOpen, setIsOpen] = useState(false);
+  const [position, setPosition] = useState<TooltipPosition>({
+    top: -9999,
+    left: -9999,
+  });
+
+  function clearCloseTimer() {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+  }
+
+  function openTooltip() {
+    clearCloseTimer();
+    setIsOpen(true);
+  }
+
+  function scheduleClose() {
+    clearCloseTimer();
+
+    closeTimerRef.current = setTimeout(() => {
+      setIsOpen(false);
+    }, 200);
+  }
+
+  function closeTooltip() {
+    clearCloseTimer();
+    setIsOpen(false);
+  }
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    function updatePosition() {
+      const button = buttonRef.current;
+      const tooltip = tooltipRef.current;
+
+      if (!button || !tooltip) return;
+
+      const buttonRect = button.getBoundingClientRect();
+      const tooltipRect = tooltip.getBoundingClientRect();
+
+      const padding = 12;
+      const gap = 10;
+
+      let left =
+        buttonRect.left +
+        buttonRect.width / 2 -
+        tooltipRect.width / 2;
+
+      left = Math.max(
+        padding,
+        Math.min(
+          left,
+          window.innerWidth - tooltipRect.width - padding
+        )
+      );
+
+      let top = buttonRect.top - tooltipRect.height - gap;
+
+      if (top < padding) {
+        top = buttonRect.bottom + gap;
+      }
+
+      top = Math.max(
+        padding,
+        Math.min(
+          top,
+          window.innerHeight - tooltipRect.height - padding
+        )
+      );
+
+      setPosition({ top, left });
+    }
+
+    updatePosition();
+
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => clearCloseTimer();
+  }, []);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        className="message-operation-panel__info-button"
+        aria-label={label}
+        aria-describedby={isOpen ? tooltipId : undefined}
+        aria-expanded={isOpen}
+        onMouseEnter={openTooltip}
+        onMouseLeave={scheduleClose}
+        onFocus={openTooltip}
+        onBlur={scheduleClose}
+        onKeyDown={(event) => {
+          if (event.key === 'Escape') {
+            closeTooltip();
+          }
+        }}
+        onClick={() => {
+          setIsOpen((previous) => !previous);
+        }}
+      >
+        <span aria-hidden="true">i</span>
+      </button>
+
+      {isOpen &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={tooltipRef}
+            id={tooltipId}
+            className="message-operation-panel__tooltip-portal"
+            role="tooltip"
+            style={{
+              position: 'fixed',
+              top: `${position.top}px`,
+              left: `${position.left}px`,
+            }}
+            onMouseEnter={openTooltip}
+            onMouseLeave={scheduleClose}
+          >
+            {content}
+          </div>,
+          document.body
+        )}
+    </>
+  );
+}
 
 // =========================================
 // FORMATTING HELPERS
@@ -82,12 +256,6 @@ function formatValue(
   return String(value);
 }
 
-function getDirectionLabel(direction: Message['direction']): string {
-  return direction === 'upstream'
-    ? 'MISSION CONTROL → OBC'
-    : 'OBC → MISSION CONTROL';
-}
-
 function getDateKey(date: Date): string {
   return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
@@ -102,6 +270,7 @@ function startOfWeek(date: Date): Date {
   const daysSinceMonday = (day + 6) % 7;
 
   result.setDate(result.getDate() - daysSinceMonday);
+
   return result;
 }
 
@@ -109,7 +278,9 @@ function startOfWeek(date: Date): Date {
 // MESSAGE DATE GROUPING
 // =========================================
 
-function groupMessagesByDate(messages: Message[]): MessageDateGroup[] {
+function groupMessagesByDate(
+  messages: Message[]
+): MessageDateGroup[] {
   const now = new Date();
   const today = startOfDay(now);
 
@@ -121,7 +292,11 @@ function groupMessagesByDate(messages: Message[]): MessageDateGroup[] {
   const lastWeek = new Date(thisWeek);
   lastWeek.setDate(lastWeek.getDate() - 7);
 
-  const thisMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+  const thisMonth = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    1
+  );
 
   const groups = new Map<string, Message[]>();
 
@@ -200,8 +375,13 @@ function mergeMessages(
       continue;
     }
 
-    const existingUpdatedAt = new Date(existingMessage.updated_at).getTime();
-    const incomingUpdatedAt = new Date(message.updated_at).getTime();
+    const existingUpdatedAt = new Date(
+      existingMessage.updated_at
+    ).getTime();
+
+    const incomingUpdatedAt = new Date(
+      message.updated_at
+    ).getTime();
 
     if (
       !Number.isNaN(incomingUpdatedAt) &&
@@ -227,6 +407,10 @@ function mergeMessages(
 
 function MessageOperationPanel({
   beacon,
+  notificationEnabled,
+  onNotificationEnabledChange,
+  openMessageRequest,
+  onMessageSeen,
 }: MessageOperationPanelProps) {
   const [activeTab, setActiveTab] =
     useState<DownstreamTab>('incoming');
@@ -276,14 +460,13 @@ function MessageOperationPanel({
   const isResizing = useRef(false);
 
   const eventRequestId = useRef(0);
+  const lastHandledOpenRequestId = useRef<number | null>(null);
 
   function handleResizeStart(
     event: ReactPointerEvent<HTMLDivElement>
   ) {
     event.preventDefault();
-
     isResizing.current = true;
-
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
@@ -305,8 +488,11 @@ function MessageOperationPanel({
       '.message-operation-panel__resize-handle'
     );
 
-    const headerHeight = header?.getBoundingClientRect().height || 0;
-    const handleHeight = resizeHandle?.getBoundingClientRect().height || 0;
+    const headerHeight =
+      header?.getBoundingClientRect().height || 0;
+
+    const handleHeight =
+      resizeHandle?.getBoundingClientRect().height || 0;
 
     const availableHeight =
       bounds.height - headerHeight - handleHeight;
@@ -317,7 +503,8 @@ function MessageOperationPanel({
 
     const upstreamHeight = bounds.bottom - event.clientY;
 
-    const percentage = (upstreamHeight / availableHeight) * 100;
+    const percentage =
+      (upstreamHeight / availableHeight) * 100;
 
     setUpstreamSize(
       Math.min(65, Math.max(20, percentage))
@@ -333,7 +520,6 @@ function MessageOperationPanel({
   ) {
     if (event.key === 'ArrowUp') {
       event.preventDefault();
-
       setUpstreamSize((previous) =>
         Math.min(65, previous + 2)
       );
@@ -341,7 +527,6 @@ function MessageOperationPanel({
 
     if (event.key === 'ArrowDown') {
       event.preventDefault();
-
       setUpstreamSize((previous) =>
         Math.max(20, previous - 2)
       );
@@ -399,7 +584,50 @@ function MessageOperationPanel({
   }, [beacon.uid]);
 
   // =========================================
-  // LIVE DOWNSTREAM MESSAGE SUBSCRIPTION
+  // OPEN MESSAGE FROM NOTIFICATION
+  // =========================================
+
+  useEffect(() => {
+    if (!openMessageRequest) return;
+
+    if (
+      lastHandledOpenRequestId.current ===
+      openMessageRequest.requestId
+    ) {
+      return;
+    }
+
+    const requestedMessage = messages.find(
+      (message) =>
+        message.uid === openMessageRequest.messageUid
+    );
+
+    if (!requestedMessage) return;
+
+    lastHandledOpenRequestId.current =
+      openMessageRequest.requestId;
+
+    setActiveTab('incoming');
+
+    eventRequestId.current += 1;
+
+    setExpandedMessageUid(requestedMessage.uid);
+    setMessageEvents([]);
+    setEventError('');
+    setLoadingEvents(false);
+
+    if (requestedMessage.direction === 'downstream') {
+      onMessageSeen(beacon.uid, requestedMessage.uid);
+    }
+  }, [
+    openMessageRequest,
+    messages,
+    beacon.uid,
+    onMessageSeen,
+  ]);
+
+  // =========================================
+  // LIVE MESSAGE SUBSCRIPTION
   // =========================================
 
   useEffect(() => {
@@ -417,7 +645,9 @@ function MessageOperationPanel({
       socket = new WebSocket(WEBSOCKET_URL);
     } catch {
       setConnectionStatus('offline');
-      setMessageError('Unable to create the message stream connection.');
+      setMessageError(
+        'Unable to create the message stream connection.'
+      );
       return;
     }
 
@@ -438,9 +668,7 @@ function MessageOperationPanel({
     });
 
     socket.addEventListener('message', (event) => {
-      if (cancelled) {
-        return;
-      }
+      if (cancelled) return;
 
       try {
         const response = JSON.parse(event.data);
@@ -450,10 +678,11 @@ function MessageOperationPanel({
           response.beaconAlias === beacon.alias &&
           Array.isArray(response.data)
         ) {
-          const incomingMessages = response.data as Message[];
-
           setMessages((previousMessages) =>
-            mergeMessages(previousMessages, incomingMessages)
+            mergeMessages(
+              previousMessages,
+              response.data as Message[]
+            )
           );
 
           setMessageError('');
@@ -466,7 +695,9 @@ function MessageOperationPanel({
     socket.addEventListener('error', () => {
       if (!cancelled) {
         setConnectionStatus('offline');
-        setMessageError('Unable to connect to the message stream.');
+        setMessageError(
+          'Unable to connect to the message stream.'
+        );
       }
     });
 
@@ -503,10 +734,14 @@ function MessageOperationPanel({
     (message) => message.direction === 'upstream'
   );
 
+  const incomingGroups = groupMessagesByDate(
+    downstreamMessages
+  );
+
   const historyGroups = groupMessagesByDate(messages);
 
   // =========================================
-  // COLLAPSE / EXPAND DATE GROUPS
+  // DATE GROUP CONTROLS
   // =========================================
 
   function handleToggleDateGroup(groupKey: string) {
@@ -517,7 +752,7 @@ function MessageOperationPanel({
   }
 
   // =========================================
-  // EXPAND / COLLAPSE INCOMING MESSAGE
+  // INCOMING MESSAGE EXPANSION
   // =========================================
 
   function handleToggleIncomingMessage(message: Message) {
@@ -532,10 +767,14 @@ function MessageOperationPanel({
     setMessageEvents([]);
     setEventError('');
     setLoadingEvents(false);
+
+    if (message.direction === 'downstream') {
+      onMessageSeen(beacon.uid, message.uid);
+    }
   }
 
   // =========================================
-  // EXPAND / COLLAPSE HISTORY MESSAGE
+  // HISTORY MESSAGE EXPANSION
   // =========================================
 
   async function handleToggleHistoryMessage(message: Message) {
@@ -556,6 +795,10 @@ function MessageOperationPanel({
     setMessageEvents([]);
     setEventError('');
     setLoadingEvents(true);
+
+    if (message.direction === 'downstream') {
+      onMessageSeen(beacon.uid, message.uid);
+    }
 
     try {
       const events = await getMessageEventHistory(message.uid);
@@ -585,7 +828,7 @@ function MessageOperationPanel({
   }
 
   // =========================================
-  // CHANGE DOWNSTREAM TAB
+  // TAB CONTROLS
   // =========================================
 
   function handleTabChange(tab: DownstreamTab) {
@@ -613,7 +856,10 @@ function MessageOperationPanel({
       return;
     }
 
-    if (customId.trim() && !/^\d+$/.test(customId.trim())) {
+    if (
+      customId.trim() &&
+      !/^\d+$/.test(customId.trim())
+    ) {
       setSendStatus('Custom ID must contain digits only.');
       setSendStatusIsError(true);
       return;
@@ -638,7 +884,8 @@ function MessageOperationPanel({
       setSendStatusIsError(false);
 
       try {
-        const updatedMessages = await getMessagesByBeacon(beacon.uid);
+        const updatedMessages =
+          await getMessagesByBeacon(beacon.uid);
 
         if (Array.isArray(updatedMessages)) {
           setMessages((previousMessages) =>
@@ -665,30 +912,33 @@ function MessageOperationPanel({
   }
 
   // =========================================
-  // SHARED MESSAGE INFORMATION
-  // Used by Incoming and History
+  // MESSAGE INFORMATION
   // =========================================
 
   function renderMessageInformation(message: Message) {
     const isUpstream = message.direction === 'upstream';
 
+    const directionLabel = isUpstream
+      ? 'UPSTREAM: MISSION CONTROL → OBC'
+      : 'DOWNSTREAM: OBC → MISSION CONTROL';
+
+    const directionExplanation = isUpstream
+      ? 'This message travels from Mission Control towards the satellite Onboard Computer (OBC). Its delivery progress records the stages reported by the Beacon communication system.'
+      : 'This message travels from the satellite Onboard Computer (OBC) towards Mission Control. Its delivery progress records the stages reported by the Beacon communication system.';
+
     return (
       <>
         <div className="message-operation-panel__details-heading">
-          MESSAGE INFORMATION
-        </div>
+          <span>MESSAGE INFORMATION</span>
 
-        <div className="message-operation-panel__direction-explanation">
-          <strong>
-            {isUpstream ? 'UPSTREAM' : 'DOWNSTREAM'}:
-            {' '}{getDirectionLabel(message.direction)}
-          </strong>
+          <div className="message-operation-panel__direction-info">
+            <strong>{directionLabel}</strong>
 
-          <p>
-            Direction describes where the message is travelling.
-            Current reported node is the node currently reported
-            by the API; it does not identify where the message originated.
-          </p>
+            <InfoTooltip
+              label={`Information about ${isUpstream ? 'upstream' : 'downstream'} message direction`}
+              content={directionExplanation}
+            />
+          </div>
         </div>
 
         <div className="message-operation-panel__detail-grid">
@@ -752,7 +1002,9 @@ function MessageOperationPanel({
                   : 'status-warning'
               }
             >
-              {message.whole_crc_validated ? 'Valid' : 'Not validated'}
+              {message.whole_crc_validated
+                ? 'Valid'
+                : 'Not validated'}
             </strong>
           </div>
 
@@ -779,7 +1031,6 @@ function MessageOperationPanel({
 
         <div className="message-operation-panel__payload-detail">
           <span>MESSAGE PAYLOAD</span>
-
           <p>
             {message.payload_string ||
               'No readable text payload available.'}
@@ -789,14 +1040,11 @@ function MessageOperationPanel({
         {message.payload_bytes && (
           <div className="message-operation-panel__payload-detail">
             <span>BASE64 PAYLOAD BYTES</span>
-
             <p className="message-operation-panel__binary-payload">
               {message.payload_bytes}
             </p>
           </div>
         )}
-
-        {/* BOXED DELIVERY PROGRESS */}
 
         <div className="message-operation-panel__progress-section">
           <div className="message-operation-panel__progress-heading-row">
@@ -804,26 +1052,10 @@ function MessageOperationPanel({
               DELIVERY PROGRESS BY NETWORK STAGE
             </div>
 
-            <button
-              type="button"
-              className="message-operation-panel__info-button"
-              aria-label="About delivery progress"
-              aria-describedby="delivery-progress-tooltip"
-            >
-              i
-
-              <span
-                id="delivery-progress-tooltip"
-                className="message-operation-panel__tooltip"
-                role="tooltip"
-              >
-                Each bar represents the progress percentage reported by
-                the API for an individual network stage. The highlighted
-                stage indicates the API-reported current node. It does
-                not necessarily indicate where the message originated
-                or that delivery is complete.
-              </span>
-            </button>
+            <InfoTooltip
+              label="About delivery progress"
+              content="Each bar represents the progress percentage reported by the API for an individual network stage. The highlighted stage indicates the API-reported current node. It does not necessarily indicate where the message originated or that delivery is complete."
+            />
           </div>
 
           <div className="message-operation-panel__progress-list">
@@ -838,7 +1070,10 @@ function MessageOperationPanel({
                 ? Math.min(100, Math.max(0, progress))
                 : 0;
 
-              const nodeName = stage.key.replace('_progress', '');
+              const nodeName = stage.key.replace(
+                '_progress',
+                ''
+              );
 
               const isCurrentNode =
                 message.current_node === nodeName ||
@@ -864,7 +1099,9 @@ function MessageOperationPanel({
                     </span>
 
                     <strong>
-                      {hasProgress ? `${safeProgress}%` : 'N/A'}
+                      {hasProgress
+                        ? `${safeProgress}%`
+                        : 'N/A'}
                     </strong>
                   </div>
 
@@ -886,7 +1123,7 @@ function MessageOperationPanel({
   }
 
   // =========================================
-  // RENDER MESSAGE EVENT TIMELINE
+  // EVENT TIMELINE
   // =========================================
 
   function renderMessageTimeline() {
@@ -971,7 +1208,7 @@ function MessageOperationPanel({
   }
 
   // =========================================
-  // RENDER MESSAGE SUMMARY AND DETAILS
+  // MESSAGE SUMMARY
   // =========================================
 
   function renderMessageSummary(message: Message) {
@@ -1013,8 +1250,6 @@ function MessageOperationPanel({
             {message.payload_string || 'Binary payload'}
           </p>
 
-          {/* Small progress display removed to avoid duplication */}
-
           <div className="message-operation-panel__message-bottom">
             <span>
               CURRENT REPORTED NODE: {formatNode(message.current_node)}
@@ -1030,31 +1265,19 @@ function MessageOperationPanel({
           </div>
         </button>
 
-        {/* =====================================
-            INCOMING MESSAGE DETAILS
-        ===================================== */}
-
-        {isExpanded && activeTab === 'incoming' && (
+        {isExpanded && (
           <div className="message-operation-panel__expanded-details">
             {renderMessageInformation(message)}
-          </div>
-        )}
 
-        {/* =====================================
-            HISTORY MESSAGE DETAILS + TIMELINE
-        ===================================== */}
+            {activeTab === 'history' && (
+              <>
+                <div className="message-operation-panel__details-heading">
+                  MESSAGE EVENT TIMELINE
+                </div>
 
-        {isExpanded && activeTab === 'history' && (
-          <div className="message-operation-panel__expanded-details">
-            {/* Same full message information and boxed progress */}
-            {renderMessageInformation(message)}
-
-            {/* Event timeline remains below the message information */}
-            <div className="message-operation-panel__details-heading">
-              MESSAGE EVENT TIMELINE
-            </div>
-
-            {renderMessageTimeline()}
+                {renderMessageTimeline()}
+              </>
+            )}
           </div>
         )}
       </article>
@@ -1062,21 +1285,24 @@ function MessageOperationPanel({
   }
 
   // =========================================
-  // RENDER DATE-GROUPED MESSAGE HISTORY
+  // DATE-GROUPED MESSAGE LIST
   // =========================================
 
-  function renderMessageHistory() {
-    if (messages.length === 0) {
+  function renderMessageGroups(
+    groups: MessageDateGroup[],
+    emptyMessage: string
+  ) {
+    if (groups.length === 0) {
       return (
         <div className="message-operation-panel__empty-state">
-          No message history available.
+          {emptyMessage}
         </div>
       );
     }
 
     return (
       <div className="message-operation-panel__history-groups">
-        {historyGroups.map((group) => {
+        {groups.map((group) => {
           const isCollapsed = Boolean(
             collapsedDateGroups[group.key]
           );
@@ -1090,7 +1316,9 @@ function MessageOperationPanel({
                 type="button"
                 className="message-operation-panel__date-group-toggle"
                 aria-expanded={!isCollapsed}
-                onClick={() => handleToggleDateGroup(group.key)}
+                onClick={() =>
+                  handleToggleDateGroup(group.key)
+                }
               >
                 <span className="message-operation-panel__date-group-title">
                   <span className="message-operation-panel__date-chevron">
@@ -1134,8 +1362,6 @@ function MessageOperationPanel({
         } as CSSProperties
       }
     >
-      {/* PANEL HEADER */}
-
       <header className="message-operation-panel__header">
         <div>
           <h2 className="message-operation-panel__title">
@@ -1147,22 +1373,37 @@ function MessageOperationPanel({
           </p>
         </div>
 
-        <div className="message-operation-panel__connection">
-          <span
-            className={`message-operation-panel__indicator ${connectionStatus}`}
-          />
+        <div className="message-operation-panel__header-actions">
+          <label className="message-operation-panel__notification-toggle">
+            <span>NOTIFICATIONS</span>
 
-          <span>
-            {connectionStatus === 'live'
-              ? 'LIVE'
-              : connectionStatus === 'connecting'
-                ? 'CONNECTING'
-                : 'OFFLINE'}
-          </span>
+            <input
+              type="checkbox"
+              checked={notificationEnabled}
+              onChange={(event) =>
+                onNotificationEnabledChange(event.target.checked)
+              }
+              aria-label="Toggle notifications for this Beacon"
+            />
+
+            <span className="message-operation-panel__toggle-slider" />
+          </label>
+
+          <div className="message-operation-panel__connection">
+            <span
+              className={`message-operation-panel__indicator ${connectionStatus}`}
+            />
+
+            <span>
+              {connectionStatus === 'live'
+                ? 'LIVE'
+                : connectionStatus === 'connecting'
+                  ? 'CONNECTING'
+                  : 'OFFLINE'}
+            </span>
+          </div>
         </div>
       </header>
-
-      {/* DOWNSTREAM PANEL */}
 
       <section className="message-operation-panel__downstream">
         <div className="message-operation-panel__section-header">
@@ -1179,8 +1420,6 @@ function MessageOperationPanel({
             OBC → MISSION CONTROL
           </span>
         </div>
-
-        {/* DOWNSTREAM TABS */}
 
         <div className="message-operation-panel__tabs">
           <button
@@ -1206,8 +1445,6 @@ function MessageOperationPanel({
           </button>
         </div>
 
-        {/* DOWNSTREAM CONTENT */}
-
         <div className="message-operation-panel__message-content">
           {messageError && (
             <p className="message-operation-panel__error">
@@ -1220,28 +1457,18 @@ function MessageOperationPanel({
               Loading messages...
             </div>
           ) : activeTab === 'incoming' ? (
-            downstreamMessages.length > 0 ? (
-              downstreamMessages.map(renderMessageSummary)
-            ) : (
-              <div className="message-operation-panel__empty-state">
-                <div className="message-operation-panel__icon">
-                  ↓
-                </div>
-
-                <strong>No Incoming Messages</strong>
-
-                <p>
-                  New messages received from the satellite will appear here.
-                </p>
-              </div>
+            renderMessageGroups(
+              incomingGroups,
+              'No incoming messages available.'
             )
           ) : (
-            renderMessageHistory()
+            renderMessageGroups(
+              historyGroups,
+              'No message history available.'
+            )
           )}
         </div>
       </section>
-
-      {/* RESIZE HANDLE */}
 
       <div
         className="message-operation-panel__resize-handle"
@@ -1260,8 +1487,6 @@ function MessageOperationPanel({
         onLostPointerCapture={handleResizeEnd}
         onKeyDown={handleResizeKeyboard}
       />
-
-      {/* UPSTREAM PANEL */}
 
       <section className="message-operation-panel__upstream">
         <div className="message-operation-panel__section-header">
@@ -1290,7 +1515,9 @@ function MessageOperationPanel({
             <textarea
               id="upstream-message"
               value={payload}
-              onChange={(event) => setPayload(event.target.value)}
+              onChange={(event) =>
+                setPayload(event.target.value)
+              }
               placeholder="Enter message payload..."
             />
 
@@ -1305,7 +1532,9 @@ function MessageOperationPanel({
                   type="text"
                   inputMode="numeric"
                   value={customId}
-                  onChange={(event) => setCustomId(event.target.value)}
+                  onChange={(event) =>
+                    setCustomId(event.target.value)
+                  }
                   placeholder="Customer-assigned reference"
                 />
 

@@ -32,6 +32,7 @@ interface WorldMapProps {
   selectedBeaconUid: string | null;
   hoveredBeaconUid: string | null;
   focusRequest: number;
+  unseenCountsByBeacon: Record<string, number>;
   onSelectBeacon: (uid: string) => void;
   onHoverBeacon: (uid: string | null) => void;
   onClearSelection: () => void;
@@ -268,8 +269,6 @@ function KeyboardMapControls() {
 
       previousFrameTime = time;
 
-      // Determine horizontal direction.
-      // A / Left = -1, D / Right = +1.
       const movingLeft =
         pressedKeys.has('KeyA') ||
         pressedKeys.has('ArrowLeft');
@@ -278,8 +277,6 @@ function KeyboardMapControls() {
         pressedKeys.has('KeyD') ||
         pressedKeys.has('ArrowRight');
 
-      // Determine vertical direction.
-      // W / Up = -1, S / Down = +1.
       const movingUp =
         pressedKeys.has('KeyW') ||
         pressedKeys.has('ArrowUp');
@@ -295,8 +292,6 @@ function KeyboardMapControls() {
         Number(movingDown) - Number(movingUp);
 
       if (horizontal !== 0 || vertical !== 0) {
-        // Normalize movement so diagonal movement
-        // has exactly the same speed as straight movement.
         const magnitude = Math.sqrt(
           horizontal * horizontal +
           vertical * vertical
@@ -305,7 +300,6 @@ function KeyboardMapControls() {
         horizontal /= magnitude;
         vertical /= magnitude;
 
-        // Shift increases movement speed.
         const speed = pressedKeys.has('ShiftLeft') ||
           pressedKeys.has('ShiftRight')
           ? MOVEMENT_SPEED * SHIFT_SPEED_MULTIPLIER
@@ -313,8 +307,6 @@ function KeyboardMapControls() {
 
         const distance = speed * deltaTime;
 
-        // Move the map image in the same direction
-        // as the pressed key.
         map.panBy(
           [
             horizontal * distance,
@@ -368,10 +360,8 @@ function KeyboardMapControls() {
         return;
       }
 
-      // Avoid repeatedly triggering zoom while held.
       if (event.repeat) return;
 
-      // Q = Smooth zoom in.
       if (code === 'KeyQ') {
         event.preventDefault();
 
@@ -388,7 +378,6 @@ function KeyboardMapControls() {
         return;
       }
 
-      // E = Smooth zoom out.
       if (code === 'KeyE') {
         event.preventDefault();
 
@@ -472,11 +461,15 @@ function MapBackgroundClick({
 
 /**
  * Creates the custom Beacon marker.
+ *
+ * Displays a red badge when the Beacon has
+ * unseen incoming messages.
  */
 function createBeaconIcon(
   beaconName: string,
   isHovered: boolean,
-  isDimmed: boolean
+  isDimmed: boolean,
+  unseenCount: number
 ) {
   const iconHTML = renderToString(
     <div
@@ -499,6 +492,15 @@ function createBeaconIcon(
       <span className="beacon-label">
         {beaconName}
       </span>
+
+      {unseenCount > 0 && (
+        <span
+          className="beacon-notification-badge"
+          aria-label={`${unseenCount} unseen messages`}
+        >
+          {unseenCount > 99 ? '99+' : unseenCount}
+        </span>
+      )}
     </div>
   );
 
@@ -553,11 +555,13 @@ function getWorldCopyOffsets(
 function WorldMapMarkers({
   beacons,
   activeBeaconUid,
+  unseenCountsByBeacon,
   onSelectBeacon,
   onHoverBeacon,
 }: {
   beacons: Beacon[];
   activeBeaconUid: string | null;
+  unseenCountsByBeacon: Record<string, number>;
   onSelectBeacon: (uid: string) => void;
   onHoverBeacon: (uid: string | null) => void;
 }) {
@@ -621,10 +625,14 @@ function WorldMapMarkers({
         const beaconName =
           beacon.alias || 'Unnamed Beacon';
 
+        const unseenCount =
+          unseenCountsByBeacon[beacon.uid] ?? 0;
+
         const icon = createBeaconIcon(
           beaconName,
           isHovered,
-          isDimmed
+          isDimmed,
+          unseenCount
         );
 
         return worldCopyOffsets.map((worldCopy) => {
@@ -668,6 +676,7 @@ function WorldMap({
   selectedBeaconUid,
   hoveredBeaconUid,
   focusRequest,
+  unseenCountsByBeacon,
   onSelectBeacon,
   onHoverBeacon,
   onClearSelection,
@@ -719,6 +728,7 @@ function WorldMap({
       <WorldMapMarkers
         beacons={beacons}
         activeBeaconUid={activeBeaconUid}
+        unseenCountsByBeacon={unseenCountsByBeacon}
         onSelectBeacon={onSelectBeacon}
         onHoverBeacon={onHoverBeacon}
       />
