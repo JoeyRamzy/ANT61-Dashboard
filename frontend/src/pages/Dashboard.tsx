@@ -8,7 +8,7 @@ import type {
 import WorldMap from '../components/WorldMap';
 import BeaconPanel from '../components/BeaconPanel';
 import TelemetryPanel from '../components/TelemetryPanel';
-import MissionControlPanel from '../components/MissionControlPanel';
+import MessageOperationPanel from '../components/MessageOperationPanel';
 
 import {
   getBeaconLocations,
@@ -422,7 +422,7 @@ function Dashboard() {
       }
 
       // -------------------------------------
-      // PANEL B: MISSION CONTROL WIDTH
+      // PANEL B: MESSAGE OPERATION WIDTH
       // -------------------------------------
 
       if (panelDrag.panel === 'B') {
@@ -624,10 +624,10 @@ function Dashboard() {
         />
       )}
 
-      {/* MISSION CONTROL PANEL */}
+      {/* MESSAGE OPERATION PANEL */}
 
       {selectedBeacon && (
-        <MissionControlPanel beacon={selectedBeacon} />
+        <MessageOperationPanel beacon={selectedBeacon} />
       )}
 
       {/* PANEL A: TOP EDGE RESIZE HANDLE */}
@@ -662,13 +662,13 @@ function Dashboard() {
         </div>
       )}
 
-      {/* PANEL B: MISSION CONTROL DIVIDER */}
+      {/* PANEL B: MESSAGE OPERATION DIVIDER */}
 
       {isBeaconSelected && !panelBCollapsed && (
         <div
           className="dashboard__resize-handle dashboard__resize-handle--vertical dashboard__resize-handle--mission"
           role="separator"
-          aria-label="Resize Mission Control panel"
+          aria-label="Resize Message Operation panel"
           aria-orientation="vertical"
           onPointerDown={(event) =>
             handlePanelDragStart('B', event)
@@ -700,7 +700,7 @@ function Dashboard() {
           onClick={restorePanelB}
         >
           <span aria-hidden="true">‹</span>
-          Show Mission Control
+          Show Message Operations
         </button>
       )}
     </div>

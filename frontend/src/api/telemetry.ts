@@ -27,7 +27,6 @@ export interface Beacon {
   satellite_uid: string | null;
   location: BeaconLocation | null;
 
-  // Additional fields returned by /api/beacons/:beaconUid
   beacon_type?: string;
   hardware_id?: string;
   imei?: string;
@@ -114,17 +113,95 @@ export interface Satellite {
 }
 
 // =========================================
+// MESSAGE
+// =========================================
+
+export type MessageDirection = 'upstream' | 'downstream';
+
+export type MessageCurrentNode =
+  | 'ant61_cloud'
+  | 'beacon'
+  | 'mission_control'
+  | 'obc'
+  | 'relay_constellation'
+  | 'relay_ground_station';
+
+export interface Message {
+  uid: string;
+  created_at: string;
+  updated_at: string;
+  beacon_uid: string;
+
+  // Message identification
+  custom_id: string | number | null;
+
+  // Direction and payload
+  direction: MessageDirection;
+  payload_crc: string | number | null;
+  payload_length: number;
+  payload_string: string | null;
+  payload_bytes: string | null;
+
+  // Data integrity
+  whole_crc_validated: boolean;
+
+  // Message information
+  duplicate_amount: number;
+  killed: boolean;
+
+  // Current delivery position
+  current_node: MessageCurrentNode;
+
+  // Delivery progress
+  mission_control_progress: number;
+  ant61_cloud_progress: number;
+  relay_ground_station_progress: number;
+  relay_constellation_progress: number;
+  beacon_node_progress: number;
+  obc_progress: number;
+}
+
+// =========================================
+// MESSAGE EVENT HISTORY
+// =========================================
+
+export interface MessageEvent {
+  message_uuid: string;
+  happened_at: string;
+  event_type: string;
+  description: string | null;
+  error_code: number | null;
+  icd_payload: string | null;
+  iridium_message_uuid: string | null;
+  type_id: number;
+}
+
+// =========================================
+// API RESPONSE TYPES
+// =========================================
+
+interface APIResponse<T> {
+  success: boolean;
+  data: T;
+  message?: string;
+}
+
+// =========================================
 // API RESPONSE HANDLER
 // =========================================
 
-async function fetchAPI<T>(url: string): Promise<T> {
-  const response = await fetch(url);
+async function fetchAPI<T>(
+  url: string,
+  options?: RequestInit
+): Promise<T> {
+  const response = await fetch(url, options);
 
   if (!response.ok) {
     let message = `API request failed (${response.status}).`;
 
     try {
       const errorData = await response.json();
+
       if (errorData.message) {
         message = errorData.message;
       }
@@ -197,4 +274,66 @@ export async function getSatelliteByUid(
   return fetchAPI<Satellite>(
     `${API_BASE_URL}/satellites/${encodeURIComponent(satelliteUid)}`
   );
+}
+
+// =========================================
+// MESSAGE API FUNCTIONS
+// =========================================
+
+// Retrieve all messages belonging to one Beacon
+export async function getMessagesByBeacon(
+  beaconUid: string
+): Promise<Message[]> {
+  const response = await fetchAPI<APIResponse<Message[]>>(
+    `${API_BASE_URL}/messages/beacon/${encodeURIComponent(beaconUid)}`
+  );
+
+  return response.data;
+}
+
+// =========================================
+// MESSAGE EVENT HISTORY API FUNCTIONS
+// =========================================
+
+// Retrieve the event history for one Message
+export async function getMessageEventHistory(
+  messageUid: string
+): Promise<MessageEvent[]> {
+  const response = await fetchAPI<APIResponse<MessageEvent[]>>(
+    `${API_BASE_URL}/message-status/${encodeURIComponent(messageUid)}`
+  );
+
+  return response.data;
+}
+
+// =========================================
+// SEND UPSTREAM MESSAGE
+// =========================================
+
+export interface SendMessageRequest {
+  beaconUid: string;
+  payloadString: string;
+  customId?: string;
+}
+
+export interface SendMessageResponse {
+  uid: string;
+}
+
+// Send a new upstream message to a Beacon
+export async function sendMessage(
+  message: SendMessageRequest
+): Promise<SendMessageResponse> {
+  const response = await fetchAPI<APIResponse<SendMessageResponse>>(
+    `${API_BASE_URL}/messages`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(message),
+    }
+  );
+
+  return response.data;
 }
