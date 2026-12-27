@@ -176,10 +176,7 @@
   transition: background 150ms ease;
 }
 
-/* -----------------------------------------
-   PANEL A — HORIZONTAL HANDLE
-   Adjusts bottom panel height.
------------------------------------------ */
+/* PANEL A — HORIZONTAL HANDLE */
 
 .dashboard__resize-handle--horizontal {
   top: calc(var(--studio-map-height, 53%) - 5px);
@@ -204,10 +201,7 @@
     background 150ms ease;
 }
 
-/* -----------------------------------------
-   PANEL C — BEACON / TELEMETRY HANDLE
-   Adjusts their relative widths.
------------------------------------------ */
+/* PANEL C — BEACON / TELEMETRY HANDLE */
 
 .dashboard__resize-handle--beacon {
   top: var(--studio-map-height, 53%);
@@ -219,10 +213,7 @@
   cursor: ew-resize;
 }
 
-/* -----------------------------------------
-   PANEL B — MISSION CONTROL HANDLE
-   Adjusts Mission Control width.
------------------------------------------ */
+/* PANEL B — MISSION CONTROL HANDLE */
 
 .dashboard__resize-handle--mission {
   top: 0;
@@ -234,7 +225,7 @@
   cursor: ew-resize;
 }
 
-/* Vertical handle indicator */
+/* VERTICAL HANDLE INDICATOR */
 
 .dashboard__resize-handle--vertical span {
   width: 4px;
@@ -249,14 +240,14 @@
     background 150ms ease;
 }
 
-/* Hover feedback */
+/* HOVER FEEDBACK */
 
 .dashboard__resize-handle:hover {
   background: rgba(242, 205, 88, 0.08);
 }
 
 .dashboard__resize-handle:hover span {
-  background: #F2CD58;
+  background: #f2cd58;
 }
 
 .dashboard__resize-handle--horizontal:hover span {
@@ -293,7 +284,7 @@
 }
 
 .dashboard--resizing .dashboard__resize-handle span {
-  background: #F2CD58;
+  background: #f2cd58;
 }
 
 /* =========================================
@@ -322,8 +313,6 @@
   display: none !important;
 }
 
-/* Map takes the full dashboard width. */
-
 .dashboard--panel-b-collapsed .dashboard__map {
   width: 100% !important;
 }
@@ -344,8 +333,6 @@
   max-width: none !important;
 }
 
-/* Hide Mission Control resize handle. */
-
 .dashboard--panel-b-collapsed .dashboard__resize-handle--mission {
   display: none;
 }
@@ -361,18 +348,20 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 9px;
+  gap: calc(9px * var(--dashboard-interface-scale, 1));
 
-  padding: 10px 15px;
+  padding:
+    calc(10px * var(--dashboard-interface-scale, 1))
+    calc(15px * var(--dashboard-interface-scale, 1));
 
   border: 1px solid rgba(242, 205, 88, 0.5);
   border-radius: 6px;
 
   background: rgba(23, 27, 34, 0.96);
 
-  color: #F2CD58;
+  color: #f2cd58;
 
-  font-size: 12px;
+  font-size: calc(12px * var(--dashboard-text-scale, 1));
   font-weight: 600;
   letter-spacing: 0.3px;
 
@@ -387,11 +376,11 @@
 }
 
 .dashboard__restore:hover {
-  background: #292F39;
-  border-color: #F2CD58;
+  background: #292f39;
+  border-color: #f2cd58;
 }
 
-/* Panel A restore — bottom centre */
+/* PANEL A RESTORE — BOTTOM CENTRE */
 
 .dashboard__restore--a {
   bottom: 14px;
@@ -404,7 +393,7 @@
   transform: translateX(-50%) translateY(-1px);
 }
 
-/* Panel B restore — horizontal button on right */
+/* PANEL B RESTORE — RIGHT */
 
 .dashboard__restore--b {
   top: 50%;
@@ -418,8 +407,63 @@
 }
 
 .dashboard__restore span {
-  font-size: 18px;
+  font-size: calc(18px * var(--dashboard-text-scale, 1));
   line-height: 12px;
+}
+
+/* =========================================
+   HIGH CONTRAST
+========================================= */
+
+html[data-dashboard-high-contrast='true'] .dashboard__restore {
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  background: #111318;
+}
+
+html[data-dashboard-high-contrast='true'] .dashboard__restore:hover {
+  background: #303741;
+  border-color: #ffffff;
+}
+
+html[data-dashboard-high-contrast='true'] .dashboard__resize-handle--horizontal span,
+html[data-dashboard-high-contrast='true'] .dashboard__resize-handle--vertical span {
+  background: #ffffff;
+}
+
+/* =========================================
+   COLOUR-BLIND FRIENDLY
+========================================= */
+
+html[data-dashboard-colour-blind-friendly='true'] .dashboard__restore {
+  border-width: 2px;
+  font-weight: 700;
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+html[data-dashboard-reduce-animations='true'] .dashboard__map,
+html[data-dashboard-reduce-animations='true'] .dashboard .beacon-panel,
+html[data-dashboard-reduce-animations='true'] .dashboard__mission,
+html[data-dashboard-reduce-animations='true'] .dashboard__telemetry,
+html[data-dashboard-reduce-animations='true'] .dashboard__resize-handle,
+html[data-dashboard-reduce-animations='true'] .dashboard__resize-handle span,
+html[data-dashboard-reduce-animations='true'] .dashboard__restore {
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard__map,
+  .dashboard .beacon-panel,
+  .dashboard__mission,
+  .dashboard__telemetry,
+  .dashboard__resize-handle,
+  .dashboard__resize-handle span,
+  .dashboard__restore {
+    transition: none !important;
+  }
 }
 
 /* =========================================
@@ -444,8 +488,6 @@
       var(--studio-mission-width, 35%)
     );
   }
-
-  /* Preserve full telemetry expansion on smaller screens. */
 
   .dashboard--selected.dashboard--panel-b-collapsed
   .dashboard__map {

@@ -26,7 +26,7 @@ import {
   type OBCResetResponse,
 } from '../api/telemetry';
 
-import { useSubmittedTasks } from '../context/SubmittedTasksContext';
+import { useSubmittedTasks } from '../Context/SubmittedTasksContext';
 
 import './MessageOperationPanel.css';
 

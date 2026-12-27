@@ -418,8 +418,6 @@
   border-color: #F2CD58;
 }
 
-/* Unseen incoming messages remain visually distinct until opened. */
-
 .message-operation-panel__message.unseen {
   background: rgba(112, 31, 38, 0.22);
   border: 1px solid rgba(255, 92, 102, 0.9);
@@ -1922,8 +1920,9 @@
   }
 }
 
-
-/* Incoming Messages: filter unseen items or show the complete list. */
+/* =========================================
+   INCOMING MESSAGE TOOLBAR
+========================================= */
 
 .message-operation-panel__incoming-toolbar {
   display: flex;
@@ -1955,7 +1954,6 @@
   color: #8fa2b6;
   font-size: 11px;
 }
-
 
 .message-operation-panel__incoming-actions {
   display: flex;
@@ -2082,4 +2080,273 @@
     width: 100%;
     justify-content: space-between;
   }
+}
+
+/* =========================================
+   DASHBOARD SETTINGS INTEGRATION
+========================================= */
+
+/* Text size: apply the global text preference to panel content. */
+
+.message-operation-panel {
+  font-size: calc(14px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__title {
+  font-size: calc(22px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__subtitle {
+  font-size: calc(15px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__section-header h3 {
+  font-size: calc(19px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__section-description,
+.message-operation-panel__direction,
+.message-operation-panel__message-top > span,
+.message-operation-panel__message-bottom > span:first-child,
+.message-operation-panel__detail-grid > div > span,
+.message-operation-panel__payload-detail > span,
+.message-operation-panel__event-content > span,
+.message-operation-panel__event-content > p,
+.message-operation-panel__progress-label > span,
+.message-operation-panel__progress-label > strong,
+.message-operation-panel__delivery p,
+.message-operation-panel__date-group-title,
+.message-operation-panel__task-results-intro {
+  font-size: calc(13px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__message-top strong,
+.message-operation-panel__payload-preview,
+.message-operation-panel__detail-grid > div > strong,
+.message-operation-panel__payload-detail p,
+.message-operation-panel__event-content > strong {
+  font-size: calc(15px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__empty-state strong {
+  font-size: calc(18px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__empty-state p {
+  font-size: calc(15px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__task-heading h4 {
+  font-size: calc(17px * var(--dashboard-text-scale, 1));
+}
+
+.message-operation-panel__tooltip-portal {
+  font-size: calc(12px * var(--dashboard-text-scale, 1)) !important;
+}
+
+/* Interface scale: adjust spacing and control dimensions. */
+
+.message-operation-panel__header {
+  padding: calc(20px * var(--dashboard-interface-scale, 1))
+    calc(22px * var(--dashboard-interface-scale, 1));
+}
+
+.message-operation-panel__downstream,
+.message-operation-panel__upstream {
+  padding: calc(18px * var(--dashboard-interface-scale, 1))
+    calc(20px * var(--dashboard-interface-scale, 1));
+}
+
+.message-operation-panel__message-toggle {
+  padding: calc(16px * var(--dashboard-interface-scale, 1));
+}
+
+.message-operation-panel__expanded-details {
+  gap: calc(17px * var(--dashboard-interface-scale, 1));
+  padding: calc(17px * var(--dashboard-interface-scale, 1));
+}
+
+.message-operation-panel__task-card {
+  gap: calc(18px * var(--dashboard-interface-scale, 1));
+  padding: calc(18px * var(--dashboard-interface-scale, 1));
+}
+
+.message-operation-panel__send-button,
+.message-operation-panel__reset-button {
+  padding: calc(13px * var(--dashboard-interface-scale, 1))
+    calc(19px * var(--dashboard-interface-scale, 1));
+}
+
+/* =========================================
+   HIGH CONTRAST: CONSISTENT TEXT COLOURS
+========================================= */
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel {
+  border: 2px solid #FFFFFF;
+  color: #F2F4F7;
+}
+
+/* All ordinary text becomes near-white. */
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel,
+html[data-dashboard-high-contrast='true'] .message-operation-panel *,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__tooltip-portal {
+  color: #F2F4F7 !important;
+}
+
+/* Headings remain pure white for visual hierarchy. */
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel__title,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__section-header h3,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__empty-state strong,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__message-top strong,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__details-heading,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__task-heading h4,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__task-result-card-title {
+  color: #FFFFFF !important;
+}
+
+/* Preserve meaningful status colours. */
+
+html[data-dashboard-high-contrast='true'] .status-good,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__send-status.success,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__task-result-status.received {
+  color: #8ED6A5 !important;
+}
+
+html[data-dashboard-high-contrast='true'] .status-warning,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__task-result-status.awaiting {
+  color: #FFE08A !important;
+}
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel__send-status.error,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__error,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__task-result-status.error {
+  color: #FFAAAA !important;
+}
+
+/* Strengthen panel boundaries and dividers. */
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel__header,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__tabs,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__upstream-tabs,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__expanded-details,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__message,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__task-card,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__delivery,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__progress-section {
+  border-color: #AAB4C0;
+}
+
+/* Active tabs use white text and an underline. */
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel__tab.active,
+html[data-dashboard-high-contrast='true'] .message-operation-panel__upstream-tab.active {
+  color: #FFFFFF !important;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+/* Improve input readability. */
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel textarea,
+html[data-dashboard-high-contrast='true'] .message-operation-panel input {
+  color: #FFFFFF !important;
+  border-color: #AAB4C0;
+}
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel textarea::placeholder,
+html[data-dashboard-high-contrast='true'] .message-operation-panel input::placeholder {
+  color: #C3CBD5 !important;
+}
+
+/* Keep the send button readable. */
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel__send-button {
+  background: #FFFFFF;
+  color: #171B22 !important;
+  border: 2px solid #FFFFFF;
+}
+
+/* Tooltips follow the same high-contrast text scheme. */
+
+html[data-dashboard-high-contrast='true'] .message-operation-panel__tooltip-portal {
+  background: #171B22 !important;
+  border: 2px solid #FFFFFF;
+}
+
+/* =========================================
+   COLOUR-BLIND FRIENDLY
+========================================= */
+
+html[data-dashboard-colour-blind-friendly='true'] .message-operation-panel__message.unseen {
+  border-style: dashed;
+  border-width: 2px;
+}
+
+html[data-dashboard-colour-blind-friendly='true'] .message-operation-panel__message.unseen
+  .message-operation-panel__unseen-badge::before {
+  content: '! ';
+}
+
+html[data-dashboard-colour-blind-friendly='true'] .message-operation-panel__task-result-status.awaiting::before {
+  content: '◷';
+  width: auto;
+  height: auto;
+  background: transparent;
+  border-radius: 0;
+}
+
+html[data-dashboard-colour-blind-friendly='true'] .message-operation-panel__task-result-status.received::before {
+  content: '✓';
+  width: auto;
+  height: auto;
+  background: transparent;
+  border-radius: 0;
+}
+
+html[data-dashboard-colour-blind-friendly='true'] .message-operation-panel__task-result-status.error::before {
+  content: '✕';
+  width: auto;
+  height: auto;
+  background: transparent;
+  border-radius: 0;
+}
+
+html[data-dashboard-colour-blind-friendly='true'] .message-operation-panel__progress-fill {
+  background-image: repeating-linear-gradient(
+    135deg,
+    rgba(0, 0, 0, 0.18) 0,
+    rgba(0, 0, 0, 0.18) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
+
+html[data-dashboard-colour-blind-friendly='true'] .message-operation-panel__event-marker {
+  border-radius: 2px;
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+html[data-dashboard-reduce-animations='true'] .message-operation-panel,
+html[data-dashboard-reduce-animations='true'] .message-operation-panel__expanded-details {
+  animation: none !important;
+  opacity: 1 !important;
+}
+
+html[data-dashboard-reduce-animations='true'] .message-operation-panel *,
+html[data-dashboard-reduce-animations='true'] .message-operation-panel *::before,
+html[data-dashboard-reduce-animations='true'] .message-operation-panel *::after {
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+}
+
+html[data-dashboard-reduce-animations='true'] .message-operation-panel__expanded-details {
+  transform: none !important;
 }

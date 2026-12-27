@@ -12,6 +12,8 @@ import MessageOperationPanel from '../components/MessageOperationPanel';
 import NotificationContainer from '../components/NotificationContainer';
 import type { NotificationItem } from '../components/NotificationContainer';
 
+import { useDashboardSettings } from '../Context/DashboardSettingsContext';
+
 import {
   getBeaconLocations,
   getMessagesByBeacon,
@@ -47,7 +49,6 @@ interface MessagesSocketMessage {
 interface PersistedNotificationState {
   knownMessageIds: Record<string, string[]>;
   unseenMessageIds: Record<string, string[]>;
-  notificationEnabledByBeacon: Record<string, boolean>;
 }
 
 interface OpenMessageRequest {
@@ -96,7 +97,6 @@ function loadNotificationState(): PersistedNotificationState {
   const defaultState: PersistedNotificationState = {
     knownMessageIds: {},
     unseenMessageIds: {},
-    notificationEnabledByBeacon: {},
   };
 
   try {
@@ -104,13 +104,13 @@ function loadNotificationState(): PersistedNotificationState {
 
     if (!stored) return defaultState;
 
-    const parsed = JSON.parse(stored) as Partial<PersistedNotificationState>;
+    const parsed = JSON.parse(stored) as Partial<
+      PersistedNotificationState
+    >;
 
     return {
       knownMessageIds: parsed.knownMessageIds ?? {},
       unseenMessageIds: parsed.unseenMessageIds ?? {},
-      notificationEnabledByBeacon:
-        parsed.notificationEnabledByBeacon ?? {},
     };
   } catch (error) {
     console.error('Unable to load notification state:', error);
@@ -139,6 +139,28 @@ const MAX_BEACON_WIDTH = 40;
 const MIN_TELEMETRY_WIDTH = 25;
 
 function Dashboard() {
+  // =========================================
+  // DASHBOARD SETTINGS INTEGRATION
+  // =========================================
+
+  const { settings, saveSettings } = useDashboardSettings();
+
+  const notificationEnabledByBeacon =
+    settings.notifications.enabledByBeacon;
+
+  /*
+   * Keep the latest preferences available to WebSocket callbacks.
+   * This avoids reconnecting the WebSocket when preferences change.
+   */
+  const notificationEnabledByBeaconRef = useRef(
+    notificationEnabledByBeacon
+  );
+
+  useEffect(() => {
+    notificationEnabledByBeaconRef.current =
+      notificationEnabledByBeacon;
+  }, [notificationEnabledByBeacon]);
+
   const [beacons, setBeacons] = useState<Beacon[]>([]);
 
   const [telemetryByBeacon, setTelemetryByBeacon] = useState<
@@ -172,13 +194,6 @@ function Dashboard() {
   // MESSAGE CACHE
   // =========================================
 
-  /**
-   * Messages are stored here independently of whether
-   * MessageOperationPanel is currently mounted.
-   *
-   * This means messages received while the operator is
-   * looking at another part of the Dashboard are retained.
-   */
   const [messagesByBeacon, setMessagesByBeacon] = useState<
     Record<string, Message[]>
   >({});
@@ -199,11 +214,6 @@ function Dashboard() {
     Record<string, string[]>
   >(initialNotificationState.unseenMessageIds);
 
-  const [notificationEnabledByBeacon, setNotificationEnabledByBeacon] =
-    useState<Record<string, boolean>>(
-      initialNotificationState.notificationEnabledByBeacon
-    );
-
   const knownMessageIdsRef = useRef(knownMessageIds);
 
   const [notifications, setNotifications] = useState<
@@ -215,17 +225,19 @@ function Dashboard() {
 
   const openMessageRequestCounter = useRef(0);
 
-  // Keep the latest known IDs available to WebSocket callbacks.
   useEffect(() => {
     knownMessageIdsRef.current = knownMessageIds;
   }, [knownMessageIds]);
 
-  // Persist notification preferences and message state.
+  /*
+   * Message history and seen/unseen state remain in their
+   * existing storage. Notification preferences are now stored
+   * separately through DashboardSettingsContext.
+   */
   useEffect(() => {
     const stateToSave: PersistedNotificationState = {
       knownMessageIds,
       unseenMessageIds,
-      notificationEnabledByBeacon,
     };
 
     try {
@@ -236,11 +248,7 @@ function Dashboard() {
     } catch (error) {
       console.error('Unable to save notification state:', error);
     }
-  }, [
-    knownMessageIds,
-    unseenMessageIds,
-    notificationEnabledByBeacon,
-  ]);
+  }, [knownMessageIds, unseenMessageIds]);
 
   // =========================================
   // STUDIO PANEL STATE
@@ -449,18 +457,13 @@ function Dashboard() {
     let messageSocket: WebSocket | null = null;
 
     async function initialiseMessageSubscriptions() {
-      /*
-       * First load the existing messages for every Beacon.
-       *
-       * This establishes a baseline before opening the WebSocket.
-       * Existing messages therefore won't generate false notifications
-       * when the subscription first sends its initial results.
-       *
-       * The messages are also saved in the Dashboard cache so
-       * MessageOperationPanel can access them whenever it mounts.
-       */
       const successfullyInitialised: Beacon[] = [];
 
+      /*
+       * Load the REST baseline before opening the WebSocket.
+       * This prevents existing messages from generating
+       * false notifications during subscription replay.
+       */
       for (const beacon of beacons) {
         try {
           const existingMessages = await getMessagesByBeacon(
@@ -469,7 +472,6 @@ function Dashboard() {
 
           if (cancelled) return;
 
-          // Cache the initial messages for this Beacon.
           setMessagesByBeacon((current) => ({
             ...current,
             [beacon.uid]: mergeCachedMessages(
@@ -514,9 +516,6 @@ function Dashboard() {
         return;
       }
 
-      /*
-       * Only connect after the REST baseline has been loaded.
-       */
       messageSocket = new WebSocket(MESSAGES_WS_URL);
 
       messageSocket.addEventListener('open', () => {
@@ -566,12 +565,9 @@ function Dashboard() {
           const incomingMessages = response.data ?? [];
 
           /*
-           * IMPORTANT:
-           * Cache every message received from the subscription,
-           * not just newly detected downstream messages.
-           *
-           * This keeps Message Operations up to date even when
-           * that component is not mounted.
+           * Cache every message, including messages that are
+           * not downstream. Message Operations can therefore
+           * use the cache whenever it mounts.
            */
           const beaconMessages = incomingMessages.filter(
             (message) => message.beacon_uid === beacon.uid
@@ -588,8 +584,8 @@ function Dashboard() {
           }
 
           /*
-           * Notification tracking remains limited to downstream
-           * messages, as before.
+           * Notification tracking is limited to new
+           * downstream messages.
            */
           incomingMessages.forEach((message) => {
             if (message.direction !== 'downstream') return;
@@ -601,11 +597,6 @@ function Dashboard() {
             const currentKnown =
               knownMessageIdsRef.current[beacon.uid] ?? [];
 
-            /*
-             * The subscription can replay the same message several
-             * times as its result set changes. Use the stable UID
-             * to ensure each message is processed only once.
-             */
             if (currentKnown.includes(messageUid)) return;
 
             const updatedKnown = [
@@ -624,8 +615,8 @@ function Dashboard() {
             }));
 
             /*
-             * Track the message as unseen independently from
-             * whether a floating notification is displayed.
+             * Track unseen state independently of whether
+             * a floating notification is displayed.
              */
             setUnseenMessageIds((current) => {
               const currentUnseen =
@@ -645,10 +636,8 @@ function Dashboard() {
             });
 
             /*
-             * If the operator is already viewing this Beacon,
-             * don't interrupt them with a floating notification.
-             *
-             * The message is still tracked as unseen until opened.
+             * Don't interrupt the operator if they are
+             * already viewing this Beacon.
              */
             if (
               selectedBeaconUidRef.current === beacon.uid
@@ -657,10 +646,13 @@ function Dashboard() {
             }
 
             /*
-             * Notification preferences default to ON.
+             * Read the latest shared notification preference.
+             * Preferences default to enabled.
              */
             if (
-              notificationEnabledByBeacon[beacon.uid] === false
+              notificationEnabledByBeaconRef.current[
+                beacon.uid
+              ] === false
             ) {
               return;
             }
@@ -714,7 +706,7 @@ function Dashboard() {
         messageSocket.close();
       }
     };
-  }, [beaconUidKey, notificationEnabledByBeacon]);
+  }, [beaconUidKey]);
 
   // =========================================
   // NOTIFICATION ACTIONS
@@ -741,10 +733,21 @@ function Dashboard() {
     beaconUid: string,
     enabled: boolean
   ) => {
-    setNotificationEnabledByBeacon((current) => ({
-      ...current,
-      [beaconUid]: enabled,
-    }));
+    /*
+     * Save the preference through the shared settings context.
+     * This makes the preference available on both Dashboard
+     * and Settings, and persists it in one place.
+     */
+    saveSettings({
+      ...settings,
+      notifications: {
+        ...settings.notifications,
+        enabledByBeacon: {
+          ...settings.notifications.enabledByBeacon,
+          [beaconUid]: enabled,
+        },
+      },
+    });
 
     if (!enabled) {
       const beaconNotifications = notifications
@@ -766,6 +769,14 @@ function Dashboard() {
         beaconNotifications.length
       );
     }
+  };
+
+  const handleMarkAllMessagesSeen = () => {
+    // Mark every currently unseen incoming message across all Beacons as seen.
+    setUnseenMessageIds({});
+
+    // Remove floating cards for messages that have just been marked as seen.
+    setNotifications([]);
   };
 
   const handleMessageSeen = (
@@ -1160,6 +1171,7 @@ function Dashboard() {
         hideOtherBeacons={hideOtherBeacons}
         onHideOtherBeaconsChange={setHideOtherBeacons}
         unseenCountsByBeacon={unseenCountsByBeacon}
+        onMarkAllSeen={handleMarkAllMessagesSeen}
         loading={loading}
         error={error}
       />
@@ -1187,7 +1199,9 @@ function Dashboard() {
             )
           }
           openMessageRequest={openMessageRequest}
-          unseenMessageIds={unseenMessageIds[selectedBeacon.uid] ?? []}
+          unseenMessageIds={
+            unseenMessageIds[selectedBeacon.uid] ?? []
+          }
           onMessageSeen={handleMessageSeen}
         />
       )}

@@ -60,6 +60,7 @@ interface BeaconPanelProps {
 
   // Number of unseen incoming messages for each Beacon.
   unseenCountsByBeacon?: Record<string, number>;
+  onMarkAllSeen: () => void;
 
   loading: boolean;
   error: string | null;
@@ -84,11 +85,15 @@ function BeaconPanel({
   hideOtherBeacons,
   onHideOtherBeaconsChange,
   unseenCountsByBeacon = {},
+  onMarkAllSeen,
   loading,
   error,
 }: BeaconPanelProps) {
   // Main panel collapse state.
   const [collapsed, setCollapsed] = useState(false);
+
+  // Show only Beacons that have unseen incoming messages.
+  const [showOnlyUnseen, setShowOnlyUnseen] = useState(false);
 
   // Independent Team collapse states.
   const [collapsedTeams, setCollapsedTeams] = useState<
@@ -109,6 +114,19 @@ function BeaconPanel({
   const selectedBeacon = beacons.find(
     (beacon) => beacon.uid === selectedBeaconUid
   );
+
+  // Total unseen incoming messages across every Beacon.
+  const unseenMessageCount = Object.values(unseenCountsByBeacon).reduce(
+    (total, count) => total + count,
+    0
+  );
+
+  // Apply the unseen-message filter after the existing Team/Satellite filters.
+  const visibleBeacons = showOnlyUnseen
+    ? filteredBeacons.filter(
+        (beacon) => (unseenCountsByBeacon[beacon.uid] ?? 0) > 0
+      )
+    : filteredBeacons;
 
   // Automatically expand the panel when entering studio mode.
   useEffect(() => {
@@ -137,7 +155,7 @@ function BeaconPanel({
 
   // Group filtered Beacons by Team, then Satellite.
   const groupedBeacons = Object.values(
-    filteredBeacons.reduce<
+    visibleBeacons.reduce<
       Record<
         string,
         {
@@ -398,7 +416,7 @@ function BeaconPanel({
             className="beacon-panel__subtitle"
             sx={{ color: '#C5CBD5' }}
           >
-            {filteredBeacons.length} of {beacons.length} Beacons
+            {visibleBeacons.length} of {beacons.length} Beacons
           </Typography>
         </Box>
 
@@ -412,7 +430,7 @@ function BeaconPanel({
             </Typography>
 
             <Typography className="beacon-panel__collapsed-count">
-              {filteredBeacons.length} available
+              {visibleBeacons.length} available
             </Typography>
           </Box>
         </Box>
@@ -637,6 +655,46 @@ function BeaconPanel({
               ))}
             </Select>
           </FormControl>
+
+          {/* Incoming-message controls, matching Message Operations */}
+          <div className="beacon-panel__unseen-toolbar">
+            <div className="beacon-panel__unseen-view-label">
+              <strong>
+                {showOnlyUnseen ? 'UNSEEN BEACONS' : 'ALL BEACONS'}
+              </strong>
+              <span>
+                {showOnlyUnseen
+                  ? `${visibleBeacons.length} with unseen messages`
+                  : `${filteredBeacons.length} total`}
+              </span>
+            </div>
+
+            <div className="beacon-panel__unseen-actions">
+              <button
+                type="button"
+                className="beacon-panel__mark-all-seen"
+                onClick={onMarkAllSeen}
+                disabled={unseenMessageCount === 0}
+                title="Mark every unseen incoming message across all Beacons as seen"
+              >
+                MARK ALL SEEN
+                <span>{unseenMessageCount}</span>
+              </button>
+
+              <label className="beacon-panel__see-all-toggle">
+                <span>SEE ALL</span>
+                <input
+                  type="checkbox"
+                  checked={!showOnlyUnseen}
+                  onChange={(event) =>
+                    setShowOnlyUnseen(!event.target.checked)
+                  }
+                  aria-label="Show all Beacons"
+                />
+                <span className="beacon-panel__see-all-slider" />
+              </label>
+            </div>
+          </div>
         </Box>
 
         <Divider className="beacon-panel__divider" />
@@ -661,9 +719,11 @@ function BeaconPanel({
             <Typography className="beacon-panel__error">
               {error}
             </Typography>
-          ) : filteredBeacons.length === 0 ? (
+          ) : visibleBeacons.length === 0 ? (
             <Typography className="beacon-panel__empty">
-              No Beacons match these filters.
+              {showOnlyUnseen
+                ? 'No Beacons have unseen incoming messages.'
+                : 'No Beacons match these filters.'}
             </Typography>
           ) : (
             <List dense disablePadding>

@@ -300,10 +300,11 @@ function KeyboardMapControls() {
         horizontal /= magnitude;
         vertical /= magnitude;
 
-        const speed = pressedKeys.has('ShiftLeft') ||
+        const speed =
+          pressedKeys.has('ShiftLeft') ||
           pressedKeys.has('ShiftRight')
-          ? MOVEMENT_SPEED * SHIFT_SPEED_MULTIPLIER
-          : MOVEMENT_SPEED;
+            ? MOVEMENT_SPEED * SHIFT_SPEED_MULTIPLIER
+            : MOVEMENT_SPEED;
 
         const distance = speed * deltaTime;
 
@@ -462,6 +463,9 @@ function MapBackgroundClick({
 /**
  * Creates the custom Beacon marker.
  *
+ * Satellite icon size is controlled by the shared
+ * --dashboard-map-satellite-icon-size CSS variable.
+ *
  * Displays a red badge when the Beacon has
  * unseen incoming messages.
  */
@@ -485,7 +489,8 @@ function createBeaconIcon(
         className="beacon-icon"
         style={{
           color: YELLOW,
-          fontSize: '32px',
+          fontSize:
+            'var(--dashboard-map-satellite-icon-size, 24px)',
         }}
       />
 

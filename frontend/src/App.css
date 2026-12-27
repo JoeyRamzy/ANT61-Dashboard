@@ -1,227 +1,144 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
 
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
+/* =========================================
+   ANT61 MISSION CONTROL
+   APPLICATION SHELL
+========================================= */
 
-.hero {
-  position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
-  place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
-}
-
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
-}
-
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
-}
-
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
-}
-
-.ticks {
-  position: relative;
+.app-shell {
+  min-height: 100vh;
   width: 100%;
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
-  }
-
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
-  }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
-  }
+  background-color: #111318;
+  color: #f1f3f5;
 }
 
-/* ANT61 Leaflet Zoom Controls */
+/* =========================================
+   LEAFLET MAP
+========================================= */
 
-.leaflet-control-zoom {
-  border: 1px solid rgb(55, 55, 55) !important;
+.leaflet-container {
+  width: 100%;
+  height: 100%;
+
+  background-color: #191d24;
+  color: #f1f3f5;
+
+  font-family: inherit;
+}
+
+/* =========================================
+   MAP ZOOM CONTROLS
+========================================= */
+
+.leaflet-control-zoom,
+.leaflet-bar {
+  border: 1px solid #303741 !important;
   border-radius: 8px !important;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4) !important;
 }
 
-.leaflet-control-zoom a {
-  background-color: rgb(25, 25, 25) !important;
-  color: rgb(242, 205, 88) !important;
-
-  border: none !important;
-
-  width: 36px !important;
-  height: 36px !important;
-  line-height: 36px !important;
-
-  font-size: 22px !important;
-  font-weight: 500 !important;
-
-  transition: background-color 0.2s ease, color 0.2s ease;
+.leaflet-control-zoom a,
+.leaflet-bar a {
+  background-color: #191d24 !important;
+  color: #f1f3f5 !important;
+  border-color: #303741 !important;
 }
 
-/* Hover effect */
-.leaflet-control-zoom a:hover {
-  background-color: rgb(45, 45, 45) !important;
-  color: rgb(255, 225, 130) !important;
+.leaflet-control-zoom a:hover,
+.leaflet-bar a:hover {
+  background-color: #252c36 !important;
+  color: #f2cd58 !important;
 }
 
-/* Separator */
-.leaflet-control-zoom-in {
-  border-bottom: 1px solid rgb(55, 55, 55) !important;
+.leaflet-control-zoom a:focus-visible,
+.leaflet-bar a:focus-visible {
+  outline: 2px solid #f2cd58;
+  outline-offset: -2px;
 }
 
-/* Disabled state */
-.leaflet-control-zoom a.leaflet-disabled {
-  color: rgb(100, 100, 100) !important;
-  background-color: rgb(25, 25, 25) !important;
-  cursor: default;
+/* =========================================
+   MAP ATTRIBUTION
+========================================= */
+
+.leaflet-control-attribution {
+  background: rgba(17, 19, 24, 0.88) !important;
+  color: #9ba3ad !important;
+}
+
+.leaflet-control-attribution a {
+  color: #f2cd58 !important;
+}
+
+/* =========================================
+   MAP POPUPS
+========================================= */
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background-color: #191d24;
+  color: #f1f3f5;
+}
+
+.leaflet-popup-content-wrapper {
+  border: 1px solid #303741;
+  border-radius: 8px;
+}
+
+.leaflet-popup-content {
+  margin: 12px 14px;
+}
+
+.leaflet-popup-close-button {
+  color: #9ba3ad !important;
+}
+
+.leaflet-popup-close-button:hover {
+  color: #f2cd58 !important;
+}
+
+/* =========================================
+   HIGH CONTRAST
+========================================= */
+
+html[data-dashboard-high-contrast='true'] .leaflet-container {
+  color: #ffffff;
+}
+
+html[data-dashboard-high-contrast='true'] .leaflet-control-zoom,
+html[data-dashboard-high-contrast='true'] .leaflet-bar {
+  border: 2px solid #ffffff !important;
+}
+
+html[data-dashboard-high-contrast='true'] .leaflet-control-zoom a,
+html[data-dashboard-high-contrast='true'] .leaflet-bar a {
+  color: #ffffff !important;
+  border-color: #8993a0 !important;
+}
+
+html[data-dashboard-high-contrast='true'] .leaflet-control-attribution {
+  color: #ffffff !important;
+}
+
+html[data-dashboard-high-contrast='true'] .leaflet-popup-content-wrapper {
+  border: 2px solid #ffffff;
+}
+
+html[data-dashboard-high-contrast='true'] .leaflet-popup-content-wrapper,
+html[data-dashboard-high-contrast='true'] .leaflet-popup-tip {
+  color: #ffffff;
+}
+
+/* =========================================
+   REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

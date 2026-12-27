@@ -1,23 +1,184 @@
-/* Remove default browser spacing */
+
+/* =========================================
+   ANT61 MISSION CONTROL
+   GLOBAL APPLICATION STYLES
+========================================= */
+
+/* =========================================
+   GLOBAL SETTINGS VARIABLES
+========================================= */
+
+:root {
+  color-scheme: dark;
+
+  --dashboard-text-scale: 1;
+  --dashboard-interface-scale: 1;
+  --dashboard-ui-scale: 1;
+  --dashboard-telemetry-scale: 1;
+  --dashboard-map-satellite-icon-size: 24px;
+
+  --dashboard-bg: #111318;
+  --dashboard-panel: #191d24;
+  --dashboard-panel-light: #202630;
+
+  --dashboard-text: #f1f3f5;
+  --dashboard-muted: #9ba3ad;
+  --dashboard-border: #303741;
+
+  --dashboard-accent: #f2cd58;
+  --dashboard-danger: #ef4444;
+  --dashboard-success: #65c99a;
+
+  --dashboard-focus-color: #f2cd58;
+}
+
+/* =========================================
+   GLOBAL APPLICATION RESET
+========================================= */
+
 * {
   box-sizing: border-box;
 }
 
-html,
-body {
-  margin: 0;
-  padding: 0;
+html {
   width: 100%;
   min-height: 100%;
   overflow-x: hidden;
-  background-color: #fff;
+
+  background-color: var(--dashboard-bg);
+  color: var(--dashboard-text);
+
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow-x: hidden;
+
+  background-color: var(--dashboard-bg);
+  color: var(--dashboard-text);
+
+  font-size: calc(16px * var(--dashboard-text-scale, 1));
 }
 
 #root {
+  display: flex;
+  flex-direction: column;
+
   width: 100%;
   min-height: 100vh;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
+
+  background-color: var(--dashboard-bg);
+  color: var(--dashboard-text);
+}
+
+/* =========================================
+   GLOBAL FORM ELEMENTS
+========================================= */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+img,
+svg {
+  max-width: 100%;
+}
+
+/* =========================================
+   GLOBAL FOCUS ACCESSIBILITY
+========================================= */
+
+:focus-visible {
+  outline: 2px solid var(--dashboard-focus-color);
+  outline-offset: 3px;
+}
+
+/* =========================================
+   GLOBAL HIGH CONTRAST
+========================================= */
+
+html[data-dashboard-high-contrast='true'] {
+  --dashboard-text: #ffffff;
+  --dashboard-muted: #d0d5dc;
+  --dashboard-border: #8993a0;
+
+  --dashboard-focus-color: #ffffff;
+}
+
+html[data-dashboard-high-contrast='true'] body,
+html[data-dashboard-high-contrast='true'] #root {
+  color: #ffffff;
+}
+
+html[data-dashboard-high-contrast='true'] :focus-visible {
+  outline-width: 3px;
+  outline-color: #ffffff;
+}
+
+/* =========================================
+   GLOBAL REDUCED MOTION
+========================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+}
+
+html[data-dashboard-reduce-animations='true'] {
+  scroll-behavior: auto !important;
+}
+
+html[data-dashboard-reduce-animations='true'] *,
+html[data-dashboard-reduce-animations='true'] *::before,
+html[data-dashboard-reduce-animations='true'] *::after {
+  scroll-behavior: auto !important;
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* =========================================
+   GLOBAL SCROLLBARS
+========================================= */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #454d59 #191d24;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-track {
+  background-color: #191d24;
+}
+
+*::-webkit-scrollbar-thumb {
+  background-color: #454d59;
+  border-radius: 8px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background-color: #68717e;
 }
