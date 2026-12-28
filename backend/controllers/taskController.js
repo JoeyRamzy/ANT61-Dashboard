@@ -1,9 +1,9 @@
 
-/**
+/*
  * Handles task-related API requests for Beacons.
  */
 
-const { sendOBCReset } = require('../services/messageService');
+const { sendOBCReset } = require('../services/taskService');
 
 // POST a new OBC Reset task
 async function resetOBC(req, res) {
