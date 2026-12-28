@@ -5,30 +5,27 @@
 
 const { sendGraphQLRequest } = require('./graphqlService');
 const { getANT61Token } = require('./authService');
-const { randomUUID } = require('node:crypto');
+const { randomInt } = require('node:crypto');
 
-// Submit a new OBC Reset task to a Beacon
 async function sendOBCReset(beaconUid) {
-  const operationId = randomUUID();
+  const operationId = randomInt(1, 2147483647);
 
   const query = `
     mutation SendOBCReset(
       $beaconUid: uuid!
-      $operationId: uuid!
+      $operationId: Int!
     ) {
-      insert_task(
+      insert_task_message(
         objects: [
           {
             beacon_uid: $beaconUid
             operation_id: $operationId
-            task_type: obc_reset
+            task_type: 11
           }
         ]
       ) {
         returning {
           uid
-          operation_id
-          task_type
         }
       }
     }
@@ -43,13 +40,16 @@ async function sendOBCReset(beaconUid) {
     }
   );
 
-  const task = data.insert_task?.returning?.[0];
+  const task = data.insert_task_message?.returning?.[0];
 
   if (!task?.uid) {
     throw new Error('ANT61 did not return a Task UID.');
   }
 
-  return task;
+  return {
+    taskUid: task.uid,
+    operationId: String(operationId),
+  };
 }
 
 module.exports = {

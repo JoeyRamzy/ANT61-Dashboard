@@ -20,11 +20,7 @@ test('sendOBCReset should successfully submit an OBC Reset task', async (t) => {
   const graphqlService = require('../services/graphqlService');
   const authService = require('../services/authService');
 
-  const mockTask = {
-    uid: 'task-123',
-    operation_id: 'operation-123',
-    task_type: 'obc_reset',
-  };
+  const mockTaskUid = 'task-123';
 
   const tokenMock = t.mock.method(
     authService,
@@ -36,8 +32,12 @@ test('sendOBCReset should successfully submit an OBC Reset task', async (t) => {
     graphqlService,
     'sendGraphQLRequest',
     async () => ({
-      insert_task: {
-        returning: [mockTask],
+      insert_task_message: {
+        returning: [
+          {
+            uid: mockTaskUid,
+          },
+        ],
       },
     })
   );
@@ -50,7 +50,9 @@ test('sendOBCReset should successfully submit an OBC Reset task', async (t) => {
     '123e4567-e89b-12d3-a456-426614174000'
   );
 
-  assert.deepEqual(result, mockTask);
+  assert.equal(result.taskUid, mockTaskUid);
+  assert.equal(typeof result.operationId, 'string');
+  assert.match(result.operationId, /^\d+$/);
 
   assert.equal(tokenMock.mock.callCount(), 1);
   assert.equal(graphqlMock.mock.callCount(), 1);
@@ -60,20 +62,20 @@ test('sendOBCReset should successfully submit an OBC Reset task', async (t) => {
   assert.equal(graphqlCall[0], 'test-jwt-token');
 
   assert.match(graphqlCall[1], /mutation SendOBCReset/);
-  assert.match(graphqlCall[1], /insert_task/);
+  assert.match(graphqlCall[1], /insert_task_message/);
   assert.match(graphqlCall[1], /beacon_uid: \$beaconUid/);
   assert.match(graphqlCall[1], /operation_id: \$operationId/);
-  assert.match(graphqlCall[1], /task_type: obc_reset/);
+  assert.match(graphqlCall[1], /task_type: 11/);
+  assert.match(graphqlCall[1], /returning\s*\{\s*uid\s*\}/);
 
-  assert.deepEqual(
+  assert.equal(
     graphqlCall[2].beaconUid,
     '123e4567-e89b-12d3-a456-426614174000'
   );
 
-  assert.match(
-    graphqlCall[2].operationId,
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-  );
+  assert.equal(typeof graphqlCall[2].operationId, 'number');
+  assert.ok(Number.isInteger(graphqlCall[2].operationId));
+  assert.ok(graphqlCall[2].operationId > 0);
 });
 
 test('sendOBCReset should generate a new operation ID for each task', async (t) => {
@@ -95,12 +97,10 @@ test('sendOBCReset should generate a new operation ID for each task', async (t) 
       operationIds.push(variables.operationId);
 
       return {
-        insert_task: {
+        insert_task_message: {
           returning: [
             {
-              uid: 'task-123',
-              operation_id: variables.operationId,
-              task_type: 'obc_reset',
+              uid: `task-${operationIds.length}`,
             },
           ],
         },
@@ -116,6 +116,10 @@ test('sendOBCReset should generate a new operation ID for each task', async (t) 
   await sendOBCReset('123e4567-e89b-12d3-a456-426614174000');
 
   assert.equal(operationIds.length, 2);
+
+  assert.ok(Number.isInteger(operationIds[0]));
+  assert.ok(Number.isInteger(operationIds[1]));
+
   assert.notEqual(operationIds[0], operationIds[1]);
 });
 
@@ -133,7 +137,7 @@ test('sendOBCReset should throw an error when ANT61 does not return a Task UID',
     graphqlService,
     'sendGraphQLRequest',
     async () => ({
-      insert_task: {
+      insert_task_message: {
         returning: [],
       },
     })
@@ -247,9 +251,8 @@ function loadTaskController(t, mockImplementation) {
 
 test('resetOBC should successfully submit an OBC Reset task', async (t) => {
   const mockTask = {
-    uid: 'task-123',
-    operation_id: 'operation-123',
-    task_type: 'obc_reset',
+    taskUid: 'task-123',
+    operationId: '123456789',
   };
 
   const { controller, serviceMock } = loadTaskController(
@@ -286,7 +289,7 @@ test('resetOBC should successfully submit an OBC Reset task', async (t) => {
 test('resetOBC should reject a missing Beacon UUID', async (t) => {
   const { controller, serviceMock } = loadTaskController(
     t,
-    async () => ({ uid: 'task-123' })
+    async () => ({ taskUid: 'task-123' })
   );
 
   const req = {
@@ -310,7 +313,7 @@ test('resetOBC should reject a missing Beacon UUID', async (t) => {
 test('resetOBC should reject an empty Beacon UUID', async (t) => {
   const { controller, serviceMock } = loadTaskController(
     t,
-    async () => ({ uid: 'task-123' })
+    async () => ({ taskUid: 'task-123' })
   );
 
   const req = {
@@ -330,7 +333,7 @@ test('resetOBC should reject an empty Beacon UUID', async (t) => {
 test('resetOBC should reject a non-string Beacon UUID', async (t) => {
   const { controller, serviceMock } = loadTaskController(
     t,
-    async () => ({ uid: 'task-123' })
+    async () => ({ taskUid: 'task-123' })
   );
 
   const req = {
@@ -350,7 +353,7 @@ test('resetOBC should reject a non-string Beacon UUID', async (t) => {
 test('resetOBC should reject an incorrectly formatted Beacon UUID', async (t) => {
   const { controller, serviceMock } = loadTaskController(
     t,
-    async () => ({ uid: 'task-123' })
+    async () => ({ taskUid: 'task-123' })
   );
 
   const req = {
@@ -370,7 +373,7 @@ test('resetOBC should reject an incorrectly formatted Beacon UUID', async (t) =>
 test('resetOBC should reject a UUID with an incorrect length', async (t) => {
   const { controller, serviceMock } = loadTaskController(
     t,
-    async () => ({ uid: 'task-123' })
+    async () => ({ taskUid: 'task-123' })
   );
 
   const req = {
@@ -420,7 +423,7 @@ test('resetOBC should return a 500 response when the task service fails', async 
 test('resetOBC should handle a missing request body', async (t) => {
   const { controller, serviceMock } = loadTaskController(
     t,
-    async () => ({ uid: 'task-123' })
+    async () => ({ taskUid: 'task-123' })
   );
 
   const req = {};
