@@ -1,8 +1,23 @@
 
+/**
+ * Handles real-time telemetry subscriptions for Beacons.
+ */
+
 const { subscriptionClient } = require('./graphqlSubscriptionService');
 
 // Subscribe to live telemetry for a selected Beacon
 function subscribeToTelemetry(beaconUid, onData, onError) {
+  if (
+    typeof beaconUid !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(beaconUid)
+  ) {
+    throw new Error('A valid Beacon UUID is required.');
+  }
+
+  if (typeof onData !== 'function' || typeof onError !== 'function') {
+    throw new Error('Valid subscription callbacks are required.');
+  }
+
   const query = `
     subscription WatchTelemetry($beaconUid: uuid!) {
       beacon_telemetry_message(
@@ -45,21 +60,25 @@ function subscribeToTelemetry(beaconUid, onData, onError) {
     },
     {
       next: (result) => {
-        if (result.errors) {
-          onError(new Error(result.errors.map(error => error.message).join(', ')));
+        if (result.errors?.length) {
+          onError(
+            new Error(
+              result.errors.map((error) => error.message).join(', ')
+            )
+          );
           return;
         }
 
         const records = result.data?.beacon_telemetry_message;
 
-        if (records && records.length > 0) {
+        if (Array.isArray(records) && records.length > 0) {
           onData(records);
         }
       },
 
       error: (error) => {
         console.error('Telemetry subscription error:', error);
-        onError(error);
+        onError(error instanceof Error ? error : new Error(String(error)));
       },
 
       complete: () => {

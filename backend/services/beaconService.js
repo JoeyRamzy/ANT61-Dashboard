@@ -1,3 +1,8 @@
+
+/*
+ * Handles Beacon operations through the ANT61 GraphQL API.
+ */
+
 const { sendGraphQLRequest } = require('./graphqlService');
 const { getANT61Token } = require('./authService');
 

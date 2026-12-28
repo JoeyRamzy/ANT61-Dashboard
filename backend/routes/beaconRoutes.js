@@ -1,4 +1,8 @@
 
+/*
+ * Defines API routes for Beacon operations.
+ */
+
 const express = require('express');
 const router = express.Router();
 
@@ -7,10 +11,10 @@ const {
   getBeaconByUid,
 } = require('../controllers/beaconController');
 
-// GET /api/beacons
+// Retrieve all Beacons
 router.get('/', getAllBeacons);
 
-// GET /api/beacons/:beaconUid
+// Retrieve a specific Beacon
 router.get('/:beaconUid', getBeaconByUid);
 
 module.exports = router;

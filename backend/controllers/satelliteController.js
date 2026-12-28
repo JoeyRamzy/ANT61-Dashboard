@@ -1,46 +1,24 @@
 
-const { getANT61Token } = require('../services/authService');
-const { sendGraphQLRequest } = require('../services/graphqlService');
+/*
+ * Handles HTTP requests and responses for Satellites.
+ */
+
+const satelliteService = require('../services/satelliteService');
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Retrieve all Satellites
 async function getAllSatellites(req, res) {
   try {
-    const jwt = await getANT61Token();
+    const satellites = await satelliteService.getSatellites();
 
-    const query = `
-      query GetSatellites {
-        satellite {
-          uid
-          name
-          status
-          team_uid
-          launch_date
-          launch_location
-          launch_permit_date
-          orbit_p_altitude
-          orbit_p_anode
-          orbit_p_apogee
-          orbit_p_inclination
-          orbit_p_missionDuration
-          orbit_p_perigee
-          satcat_id
-        }
-      }
-    `;
-
-    const data = await sendGraphQLRequest(jwt, query);
-
-    const satellites = data.satellite || [];
-
-    console.log(`Retrieved ${satellites.length} Satellites.`);
-
-    res.json(satellites);
+    return res.status(200).json(satellites);
   } catch (error) {
-    console.error('Satellite retrieval error:', error.message);
+    console.error('Error retrieving Satellites:', error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: 'Unable to retrieve Satellites.',
-      error: error.message,
     });
   }
 }
@@ -50,55 +28,27 @@ async function getSatelliteByUid(req, res) {
   try {
     const { satelliteUid } = req.params;
 
-    const jwt = await getANT61Token();
+    if (!UUID_REGEX.test(satelliteUid || '')) {
+      return res.status(400).json({
+        message: 'A valid Satellite UID is required.',
+      });
+    }
 
-    const query = `
-      query GetSatelliteByUid($satelliteUid: uuid!) {
-        satellite(
-          where: {
-            uid: {
-              _eq: $satelliteUid
-            }
-          }
-        ) {
-          uid
-          name
-          status
-          team_uid
-          launch_date
-          launch_location
-          launch_permit_date
-          orbit_p_altitude
-          orbit_p_anode
-          orbit_p_apogee
-          orbit_p_inclination
-          orbit_p_missionDuration
-          orbit_p_perigee
-          satcat_id
-        }
-      }
-    `;
+    const satellite = await satelliteService.getSatelliteByUid(satelliteUid);
 
-    const data = await sendGraphQLRequest(jwt, query, {
-      satelliteUid,
-    });
-
-    const satellites = data.satellite || [];
-
-    if (satellites.length === 0) {
+    if (!satellite) {
       return res.status(404).json({
         message: 'No Satellite was found with the provided UID.',
         satelliteUid,
       });
     }
 
-    res.json(satellites[0]);
+    return res.status(200).json(satellite);
   } catch (error) {
-    console.error('Satellite lookup error:', error.message);
+    console.error('Error retrieving Satellite:', error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: 'Unable to retrieve Satellite.',
-      error: error.message,
     });
   }
 }

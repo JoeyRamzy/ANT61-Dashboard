@@ -1,4 +1,8 @@
 
+/*
+ * Defines API routes for Satellite operations.
+ */
+
 const express = require('express');
 const router = express.Router();
 
@@ -7,10 +11,10 @@ const {
   getSatelliteByUid,
 } = require('../controllers/satelliteController');
 
-// GET /api/satellites
+// Retrieve all Satellites
 router.get('/', getAllSatellites);
 
-// GET /api/satellites/:satelliteUid
+// Retrieve a specific Satellite
 router.get('/:satelliteUid', getSatelliteByUid);
 
 module.exports = router;

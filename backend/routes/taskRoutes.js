@@ -1,4 +1,8 @@
 
+/**
+ * Defines API routes for Beacon task operations.
+ */
+
 const express = require('express');
 const router = express.Router();
 

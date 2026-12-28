@@ -1,3 +1,8 @@
+
+/*
+ * Handles Satellite operations through the ANT61 GraphQL API.
+ */
+
 const { sendGraphQLRequest } = require('./graphqlService');
 const { getANT61Token } = require('./authService');
 
@@ -11,6 +16,8 @@ async function getSatellites() {
         updated_at
         name
         launch_date
+        launch_location
+        launch_permit_date
         satcat_id
         status
         team_uid
@@ -46,6 +53,8 @@ async function getSatelliteByUid(satelliteUid) {
         updated_at
         name
         launch_date
+        launch_location
+        launch_permit_date
         satcat_id
         status
         team_uid

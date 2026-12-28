@@ -1,14 +1,23 @@
 
+/*
+ * Handles HTTP requests and responses for Messages.
+ */
+
 const messageService = require('../services/messageService');
 
-// GET messages belonging to a specific Beacon
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+const BIGINT_MAX = 9223372036854775807n;
+
+// Retrieve Messages belonging to a specific Beacon
 async function getMessages(req, res) {
   try {
     const { beaconUid } = req.params;
 
-    if (!beaconUid) {
+    if (!UUID_REGEX.test(beaconUid || '')) {
       return res.status(400).json({
-        message: 'Beacon UID is required.',
+        message: 'A valid Beacon UID is required.',
       });
     }
 
@@ -19,40 +28,47 @@ async function getMessages(req, res) {
       data: messages,
     });
   } catch (error) {
-    console.error('Error retrieving messages:', error);
+    console.error('Error retrieving Messages:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Failed to retrieve messages.',
-      error: error.message,
+      message: 'Failed to retrieve Messages.',
     });
   }
 }
 
-// POST a new upstream message
+// Send a new upstream Message
 async function sendMessage(req, res) {
   try {
     const { beaconUid, payloadString, customId } = req.body;
 
-    if (!beaconUid) {
+    if (!UUID_REGEX.test(beaconUid || '')) {
       return res.status(400).json({
-        message: 'Beacon UID is required.',
+        message: 'A valid Beacon UID is required.',
       });
     }
 
-    if (typeof payloadString !== 'string' || payloadString.length === 0) {
+    if (
+      typeof payloadString !== 'string' ||
+      payloadString.trim().length === 0
+    ) {
       return res.status(400).json({
         message: 'A non-empty payload string is required.',
       });
     }
 
-    if (
-      customId !== undefined &&
-      !/^\d+$/.test(String(customId))
-    ) {
-      return res.status(400).json({
-        message: 'Custom ID must be a non-negative integer.',
-      });
+    if (customId !== undefined && customId !== null) {
+      if (!/^\d+$/.test(String(customId))) {
+        return res.status(400).json({
+          message: 'Custom ID must be a non-negative integer.',
+        });
+      }
+
+      if (BigInt(customId) > BIGINT_MAX) {
+        return res.status(400).json({
+          message: 'Custom ID exceeds the maximum supported value.',
+        });
+      }
     }
 
     const message = await messageService.sendMessage({
@@ -67,24 +83,23 @@ async function sendMessage(req, res) {
       data: message,
     });
   } catch (error) {
-    console.error('Error sending message:', error);
+    console.error('Error sending Message:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Failed to send message.',
-      error: error.message,
+      message: 'Failed to send Message.',
     });
   }
 }
 
-// GET errors associated with a specific Message
+// Retrieve errors associated with a specific Message
 async function getMessageErrors(req, res) {
   try {
     const { messageUid } = req.params;
 
-    if (!messageUid) {
+    if (!UUID_REGEX.test(messageUid || '')) {
       return res.status(400).json({
-        message: 'Message UID is required.',
+        message: 'A valid Message UID is required.',
       });
     }
 
@@ -95,12 +110,11 @@ async function getMessageErrors(req, res) {
       data: errors,
     });
   } catch (error) {
-    console.error('Error retrieving message errors:', error);
+    console.error('Error retrieving Message errors:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Failed to retrieve message errors.',
-      error: error.message,
+      message: 'Failed to retrieve Message errors.',
     });
   }
 }

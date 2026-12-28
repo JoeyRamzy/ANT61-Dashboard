@@ -1,8 +1,20 @@
 
+/**
+ * Handles real-time task result subscriptions for Beacons.
+ */
+
 const { subscriptionClient } = require('./graphqlSubscriptionService');
 
 // Subscribe to live task results for a specific Beacon
 function subscribeToTaskResults(beaconAlias, onData, onError) {
+  if (typeof beaconAlias !== 'string' || !beaconAlias.trim()) {
+    throw new Error('A valid Beacon alias is required.');
+  }
+
+  if (typeof onData !== 'function' || typeof onError !== 'function') {
+    throw new Error('Valid subscription callbacks are required.');
+  }
+
   const query = `
     subscription WatchTaskResults($beaconAlias: String!) {
       task_result(
@@ -29,11 +41,11 @@ function subscribeToTaskResults(beaconAlias, onData, onError) {
   const unsubscribe = subscriptionClient.subscribe(
     {
       query,
-      variables: { beaconAlias },
+      variables: { beaconAlias: beaconAlias.trim() },
     },
     {
       next: (result) => {
-        if (result.errors) {
+        if (result.errors?.length) {
           onError(
             new Error(
               result.errors.map((error) => error.message).join(', ')
@@ -44,14 +56,14 @@ function subscribeToTaskResults(beaconAlias, onData, onError) {
 
         const taskResults = result.data?.task_result;
 
-        if (taskResults && taskResults.length > 0) {
+        if (Array.isArray(taskResults) && taskResults.length > 0) {
           onData(taskResults);
         }
       },
 
       error: (error) => {
         console.error('Task result subscription error:', error);
-        onError(error);
+        onError(error instanceof Error ? error : new Error(String(error)));
       },
 
       complete: () => {

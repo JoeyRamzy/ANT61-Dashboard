@@ -1,40 +1,24 @@
 
-const { getANT61Token } = require('../services/authService');
-const { sendGraphQLRequest } = require('../services/graphqlService');
+/*
+ * Handles HTTP requests and responses for Beacons.
+ */
+
+const beaconService = require('../services/beaconService');
+
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 // Retrieve all Beacons
 async function getAllBeacons(req, res) {
   try {
-    const jwt = await getANT61Token();
+    const beacons = await beaconService.getBeacons();
 
-    const query = `
-      query GetBeacons {
-        beacon {
-          uid
-          alias
-          status
-          beacon_type
-          hardware_id
-          imei
-          last_seen_at
-          satellite_uid
-          team_uid
-          send_mode
-          created_at
-          updated_at
-        }
-      }
-    `;
-
-    const data = await sendGraphQLRequest(jwt, query);
-
-    res.json(data.beacon || []);
+    return res.status(200).json(beacons);
   } catch (error) {
-    console.error('Beacon retrieval error:', error.message);
+    console.error('Error retrieving Beacons:', error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: 'Unable to retrieve Beacons.',
-      error: error.message,
     });
   }
 }
@@ -44,53 +28,27 @@ async function getBeaconByUid(req, res) {
   try {
     const { beaconUid } = req.params;
 
-    const jwt = await getANT61Token();
+    if (!UUID_REGEX.test(beaconUid || '')) {
+      return res.status(400).json({
+        message: 'A valid Beacon UID is required.',
+      });
+    }
 
-    const query = `
-      query GetBeaconByUid($beaconUid: uuid!) {
-        beacon(
-          where: {
-            uid: {
-              _eq: $beaconUid
-            }
-          }
-        ) {
-          uid
-          alias
-          status
-          beacon_type
-          hardware_id
-          imei
-          last_seen_at
-          satellite_uid
-          team_uid
-          send_mode
-          created_at
-          updated_at
-        }
-      }
-    `;
+    const beacon = await beaconService.getBeaconByUid(beaconUid);
 
-    const data = await sendGraphQLRequest(jwt, query, {
-      beaconUid,
-    });
-
-    const beacons = data.beacon || [];
-
-    if (beacons.length === 0) {
+    if (!beacon) {
       return res.status(404).json({
         message: 'No Beacon was found with the provided UID.',
         beaconUid,
       });
     }
 
-    res.json(beacons[0]);
+    return res.status(200).json(beacon);
   } catch (error) {
-    console.error('Beacon lookup error:', error.message);
+    console.error('Error retrieving Beacon:', error);
 
-    res.status(500).json({
+    return res.status(500).json({
       message: 'Unable to retrieve Beacon.',
-      error: error.message,
     });
   }
 }

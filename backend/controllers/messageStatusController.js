@@ -1,14 +1,21 @@
 
+/*
+ * Handles HTTP requests and responses for Message Status operations.
+ */
+
 const messageStatusService = require('../services/messageStatusService');
 
-// GET the status history for a specific Message
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+// Retrieve the status history for a specific Message
 async function getMessageStatusHistory(req, res) {
   try {
     const { messageUid } = req.params;
 
-    if (!messageUid) {
+    if (!UUID_REGEX.test(messageUid || '')) {
       return res.status(400).json({
-        message: 'Message UID is required.',
+        message: 'A valid Message UID is required.',
       });
     }
 
@@ -20,24 +27,23 @@ async function getMessageStatusHistory(req, res) {
       data: history,
     });
   } catch (error) {
-    console.error('Error retrieving message status history:', error);
+    console.error('Error retrieving Message Status history:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Failed to retrieve message status history.',
-      error: error.message,
+      message: 'Failed to retrieve Message Status history.',
     });
   }
 }
 
-// POST an acknowledgement confirming receipt of a Message
+// Acknowledge receipt of a Message
 async function acknowledgeMessage(req, res) {
   try {
     const { messageUid } = req.params;
 
-    if (!messageUid) {
+    if (!UUID_REGEX.test(messageUid || '')) {
       return res.status(400).json({
-        message: 'Message UID is required.',
+        message: 'A valid Message UID is required.',
       });
     }
 
@@ -50,12 +56,11 @@ async function acknowledgeMessage(req, res) {
       data: acknowledgement,
     });
   } catch (error) {
-    console.error('Error acknowledging message:', error);
+    console.error('Error acknowledging Message:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Failed to acknowledge message receipt.',
-      error: error.message,
+      message: 'Failed to acknowledge Message receipt.',
     });
   }
 }

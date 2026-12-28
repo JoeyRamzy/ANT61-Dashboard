@@ -1,10 +1,14 @@
 
+/**
+ * Handles task-related API requests for Beacons.
+ */
+
 const { sendOBCReset } = require('../services/messageService');
 
 // POST a new OBC Reset task
 async function resetOBC(req, res) {
   try {
-    const { beaconUid } = req.body;
+    const { beaconUid } = req.body || {};
 
     if (
       typeof beaconUid !== 'string' ||
@@ -29,7 +33,6 @@ async function resetOBC(req, res) {
     return res.status(500).json({
       success: false,
       message: 'Failed to submit OBC Reset task.',
-      error: error.message,
     });
   }
 }
