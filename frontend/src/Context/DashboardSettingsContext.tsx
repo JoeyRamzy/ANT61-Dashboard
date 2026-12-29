@@ -130,21 +130,21 @@ export function loadDashboardSettings(): DashboardSettings {
 
 /* SETTINGS SCALING */
 const interfaceScale: Record<InterfaceScale, number> = {
-  small: 0.9,
-  medium: 1,
-  large: 1.1,
+  small: 0.5,
+  medium: 0.75,
+  large: 1.15,
 };
 
 const textScale: Record<TextSize, number> = {
-  small: 0.9,
-  default: 1,
+  small: 0.5,
+  default: 0.85,
   large: 1.15,
 };
 
 const telemetryScale: Record<TelemetrySize, number> = {
-  compact: 0.85,
-  default: 1,
-  large: 1.15,
+  compact: 0.5,
+  default: 0.75,
+  large: 1.25,
 };
 
 const satelliteScale: Record<SatelliteIconSize, number> = {

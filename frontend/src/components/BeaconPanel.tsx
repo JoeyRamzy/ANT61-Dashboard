@@ -1,4 +1,29 @@
 
+/*
+ * ============================================================
+ * BEACON PANEL
+ * ============================================================
+ *
+ * Purpose:
+ * Displays and manages the Beacon list inside Mission Control.
+ *
+ * Main functionality:
+ * - Displays Beacon information and connection status.
+ * - Filters Beacons by Team and Satellite.
+ * - Groups Beacons by Team and Satellite.
+ * - Allows individual Team and Satellite groups to collapse.
+ * - Highlights selected and hovered Beacons.
+ * - Displays unseen incoming-message notifications.
+ * - Supports filtering to Beacons with unseen messages.
+ * - Allows all unseen messages to be marked as seen.
+ * - Supports panel collapse and Beacon selection controls.
+ *
+ * Styling:
+ * BeaconPanel.css
+ *
+ * ============================================================
+ */
+
 import { useEffect, useState } from 'react';
 
 import {
@@ -35,8 +60,17 @@ import type { Beacon } from '../api/telemetry';
 
 import './BeaconPanel.css';
 
+// ============================================================
+// CONSTANTS
+// ============================================================
+
+// Default filter values.
 const ALL_FILTER = 'all';
 const UNASSIGNED_FILTER = '__unassigned__';
+
+// ============================================================
+// PROPS
+// ============================================================
 
 interface BeaconPanelProps {
   beacons: Beacon[];
@@ -66,9 +100,18 @@ interface BeaconPanelProps {
   error: string | null;
 }
 
+// ============================================================
+// HELPER FUNCTIONS
+// ============================================================
+
+// Shorten UUIDs for more compact display.
 function shortenId(uid: string) {
   return uid.slice(0, 8);
 }
+
+// ============================================================
+// BEACON PANEL COMPONENT
+// ============================================================
 
 function BeaconPanel({
   beacons,
@@ -89,6 +132,10 @@ function BeaconPanel({
   loading,
   error,
 }: BeaconPanelProps) {
+  // ==========================================================
+  // STATE
+  // ==========================================================
+
   // Main panel collapse state.
   const [collapsed, setCollapsed] = useState(false);
 
@@ -105,8 +152,16 @@ function BeaconPanel({
     Record<string, boolean>
   >({});
 
+  // ==========================================================
+  // STYLING CONSTANTS
+  // ==========================================================
+
   const accentYellow = '#F2CD58';
   const mutedText = '#A0A7B4';
+
+  // ==========================================================
+  // DERIVED DATA
+  // ==========================================================
 
   const isBeaconSelected = selectedBeaconUid !== null;
 
@@ -128,12 +183,20 @@ function BeaconPanel({
       )
     : filteredBeacons;
 
+  // ==========================================================
+  // EFFECTS
+  // ==========================================================
+
   // Automatically expand the panel when entering studio mode.
   useEffect(() => {
     if (isBeaconSelected) {
       setCollapsed(false);
     }
   }, [isBeaconSelected]);
+
+  // ==========================================================
+  // FILTER DATA
+  // ==========================================================
 
   // Get unique Team IDs.
   const teamIds = [
@@ -152,6 +215,10 @@ function BeaconPanel({
         .filter((uid): uid is string => uid !== null)
     ),
   ];
+
+  // ==========================================================
+  // BEACON GROUPING
+  // ==========================================================
 
   // Group filtered Beacons by Team, then Satellite.
   const groupedBeacons = Object.values(
@@ -195,6 +262,10 @@ function BeaconPanel({
     }, {})
   );
 
+  // ==========================================================
+  // GROUP INTERACTION HANDLERS
+  // ==========================================================
+
   // Toggle Team visibility.
   const toggleTeam = (teamKey: string) => {
     setCollapsedTeams((previous) => ({
@@ -211,6 +282,10 @@ function BeaconPanel({
     }));
   };
 
+  // ==========================================================
+  // FILTER HANDLERS
+  // ==========================================================
+
   // Handle Team filter changes.
   const handleTeamChange = (event: SelectChangeEvent<string>) => {
     onTeamFilterChange(event.target.value);
@@ -220,6 +295,10 @@ function BeaconPanel({
   const handleSatelliteChange = (event: SelectChangeEvent<string>) => {
     onSatelliteFilterChange(event.target.value);
   };
+
+  // ==========================================================
+  // DROPDOWN STYLING
+  // ==========================================================
 
   // Dropdown menu styling.
   const dropdownMenuProps = {
@@ -234,6 +313,10 @@ function BeaconPanel({
       },
     },
   };
+
+  // ==========================================================
+  // BEACON ROW RENDERING
+  // ==========================================================
 
   // Render an individual Beacon.
   const renderBeacon = (beacon: Beacon) => {
@@ -395,6 +478,10 @@ function BeaconPanel({
     );
   };
 
+  // ==========================================================
+  // MAIN RENDER
+  // ==========================================================
+
   return (
     <Paper
       elevation={8}
@@ -406,7 +493,8 @@ function BeaconPanel({
     >
       {/* PANEL HEADER */}
       <Box className="beacon-panel__header">
-        {/* Expanded heading */}
+
+        {/* Expanded heading and Beacon count */}
         <Box className="beacon-panel__expanded-heading">
           <Typography className="beacon-panel__title">
             BEACON CONTROL
@@ -437,14 +525,7 @@ function BeaconPanel({
 
         {/* Header controls */}
         {isBeaconSelected ? (
-          <Box
-            sx={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1.5,
-              ml: 'auto',
-            }}
-          >
+          <Box className="beacon-panel__header-controls">
             <FormControlLabel
               label="Hide other beacons"
               control={
@@ -500,7 +581,7 @@ function BeaconPanel({
                   fontSize: 12,
                   fontWeight: 600,
                   letterSpacing: '0.2px',
-                  whiteSpace: 'nowrap',
+                  whiteSpace: 'normal',
                   transition: 'color 200ms ease',
                 },
               }}
@@ -548,6 +629,7 @@ function BeaconPanel({
 
         {/* FILTERS */}
         <Box className="beacon-panel__filters">
+
           {/* Team filter */}
           <FormControl fullWidth size="small">
             <InputLabel
@@ -655,55 +737,49 @@ function BeaconPanel({
               ))}
             </Select>
           </FormControl>
-
-          {/* Incoming-message controls, matching Message Operations */}
-          <div className="beacon-panel__unseen-toolbar">
-            <div className="beacon-panel__unseen-view-label">
-              <strong>
-                {showOnlyUnseen ? 'UNSEEN BEACONS' : 'ALL BEACONS'}
-              </strong>
-              <span>
-                {showOnlyUnseen
-                  ? `${visibleBeacons.length} with unseen messages`
-                  : `${filteredBeacons.length} total`}
-              </span>
-            </div>
-
-            <div className="beacon-panel__unseen-actions">
-              <button
-                type="button"
-                className="beacon-panel__mark-all-seen"
-                onClick={onMarkAllSeen}
-                disabled={unseenMessageCount === 0}
-                title="Mark every unseen incoming message across all Beacons as seen"
-              >
-                MARK ALL SEEN
-                <span>{unseenMessageCount}</span>
-              </button>
-
-              <label className="beacon-panel__see-all-toggle">
-                <span>SEE ALL</span>
-                <input
-                  type="checkbox"
-                  checked={!showOnlyUnseen}
-                  onChange={(event) =>
-                    setShowOnlyUnseen(!event.target.checked)
-                  }
-                  aria-label="Show all Beacons"
-                />
-                <span className="beacon-panel__see-all-slider" />
-              </label>
-            </div>
-          </div>
         </Box>
 
         <Divider className="beacon-panel__divider" />
 
-        {/* ASSET HIERARCHY HEADING */}
+        {/* BEACON DIRECTORY HEADING AND MESSAGE CONTROLS */}
         <Box className="beacon-panel__hierarchy-heading">
+
           <Typography className="beacon-panel__section-title">
-            ASSET HIERARCHY
+            BEACON DIRECTORY
           </Typography>
+
+          {/* Seen / Unseen controls */}
+          <Box className="beacon-panel__directory-actions">
+
+            {/* Mark all unseen messages as seen */}
+            <button
+              type="button"
+              className="beacon-panel__mark-all-seen"
+              onClick={onMarkAllSeen}
+              disabled={unseenMessageCount === 0}
+              title="Mark every unseen incoming message across all Beacons as seen"
+            >
+              MARK ALL SEEN
+              <span>{unseenMessageCount}</span>
+            </button>
+
+            {/* Show all Beacons or only Beacons with unseen messages */}
+            <label className="beacon-panel__see-all-toggle">
+              <span>SEE ALL NOTIF</span>
+
+              <input
+                type="checkbox"
+                checked={!showOnlyUnseen}
+                onChange={(event) =>
+                  setShowOnlyUnseen(!event.target.checked)
+                }
+                aria-label="Show all Beacons"
+              />
+
+              <span className="beacon-panel__see-all-slider" />
+            </label>
+
+          </Box>
         </Box>
 
         {/* SCROLLABLE HIERARCHY */}
@@ -748,6 +824,7 @@ function BeaconPanel({
 
                 return (
                   <Box key={teamKey}>
+
                     {/* TEAM HEADING */}
                     <Box
                       className={`beacon-panel__team-heading ${
@@ -770,8 +847,7 @@ function BeaconPanel({
                       }`}
                       onKeyDown={(event) => {
                         if (
-                          event.key === 'Enter' ||
-                          event.key === ' '
+                          event.key === 'Enter' || event.key === ' '
                         ) {
                           event.preventDefault();
                           toggleTeam(teamKey);
@@ -840,6 +916,7 @@ function BeaconPanel({
 
                         return (
                           <Box key={uniqueSatelliteKey}>
+
                             {/* SATELLITE HEADING */}
                             <Box
                               className={`beacon-panel__satellite-heading ${
@@ -866,8 +943,7 @@ function BeaconPanel({
                               }`}
                               onKeyDown={(event) => {
                                 if (
-                                  event.key === 'Enter' ||
-                                  event.key === ' '
+                                  event.key === 'Enter' || event.key === ' '
                                 ) {
                                   event.preventDefault();
 

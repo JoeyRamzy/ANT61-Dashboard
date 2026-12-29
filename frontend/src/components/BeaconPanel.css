@@ -12,9 +12,9 @@
 
   box-sizing: border-box;
 
-  width: 380px;
-  height: max(55%, 320px);
-  min-height: 0;
+  width: 320px;
+  height: min(68%, 620px);
+  min-height: 300px;
   max-height: calc(100dvh - 100px);
 
   display: flex;
@@ -36,6 +36,9 @@
     height 500ms ease-in-out,
     border-radius 400ms ease-in-out,
     box-shadow 400ms ease-in-out !important;
+
+  container-type: inline-size;
+  container-name: beacon-panel;
 }
 
 /* =========================================
@@ -46,7 +49,10 @@
   position: relative;
   flex-shrink: 0;
 
+  min-width: 0;
   min-height: 76px;
+
+  box-sizing: border-box;
 
   padding:
     calc(12px * var(--dashboard-interface-scale, 1))
@@ -54,10 +60,10 @@
     calc(12px * var(--dashboard-interface-scale, 1))
     calc(18px * var(--dashboard-interface-scale, 1));
 
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: calc(12px * var(--dashboard-interface-scale, 1));
+  column-gap: calc(12px * var(--dashboard-interface-scale, 1));
 
   background: linear-gradient(
     110deg,
@@ -78,8 +84,11 @@
 .beacon-panel__expanded-heading {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+
+  flex: 1 1 auto;
   min-width: 0;
+  width: 100%;
 }
 
 .beacon-panel__title {
@@ -87,12 +96,34 @@
   font-size: calc(15px * var(--dashboard-text-scale, 1)) !important;
   font-weight: 800 !important;
   letter-spacing: 1.2px !important;
+
+  line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .beacon-panel__subtitle {
   color: #A0A7B4 !important;
   font-size: calc(11px * var(--dashboard-text-scale, 1)) !important;
   letter-spacing: 0.2px;
+
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   HEADER CONTROLS
+========================================= */
+
+.beacon-panel__header-controls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  gap: calc(8px * var(--dashboard-interface-scale, 1));
+
+  flex: 0 0 auto;
+  min-width: 0;
 }
 
 /* =========================================
@@ -190,15 +221,7 @@
     box-shadow 250ms ease !important;
 }
 
-.beacon-panel__back:hover {
-  color: #F2CD58 !important;
-  background: rgba(242, 205, 88, 0.1) !important;
-  border-color: #F2CD58 !important;
-
-  box-shadow:
-    0 0 10px rgba(242, 205, 88, 0.12);
-}
-
+.beacon-panel__back:hover,
 .beacon-panel__toggle:hover {
   color: #F2CD58 !important;
   background: rgba(242, 205, 88, 0.1) !important;
@@ -235,32 +258,266 @@
   border-color: #343B46 !important;
 }
 
+/* =========================================
+   FILTERS
+========================================= */
+
 .beacon-panel__filters {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  flex-shrink: 1;
+  min-height: 0;
 
-  display: flex;
-  flex-direction: column;
-  gap: calc(12px * var(--dashboard-interface-scale, 1));
+  max-height: 35%;
 
-  padding:
-    calc(14px * var(--dashboard-interface-scale, 1))
-    calc(16px * var(--dashboard-interface-scale, 1));
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+
+  gap: 8px;
+  padding: 10px 12px;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  scrollbar-width: thin;
+  scrollbar-color: #59616D transparent;
 }
 
+.beacon-panel__filters::-webkit-scrollbar {
+  width: 5px;
+}
+
+.beacon-panel__filters::-webkit-scrollbar-thumb {
+  background: #59616D;
+  border-radius: 10px;
+}
+
+/* Keep each dropdown within its own column. */
+
+.beacon-panel__filters > .MuiFormControl-root {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Filter labels. */
+
+.beacon-panel__filters .MuiInputLabel-root {
+  color: #8F9BAA !important;
+  font-size: 9px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.5px;
+}
+
+/* Dropdown controls. */
+
+.beacon-panel__filters .MuiSelect-select {
+  min-height: 16px !important;
+  padding: 7px 25px 7px 9px !important;
+
+  color: #DCE7F2 !important;
+  font-size: 10px !important;
+}
+
+.beacon-panel__filters .MuiOutlinedInput-root {
+  min-height: 32px;
+  border-radius: 6px;
+  background: rgba(10, 20, 32, 0.45);
+}
+
+.beacon-panel__filters .MuiOutlinedInput-notchedOutline {
+  border-color: #414A58 !important;
+}
+
+.beacon-panel__filters .MuiOutlinedInput-root:hover
+.MuiOutlinedInput-notchedOutline {
+  border-color: #718096 !important;
+}
+
+.beacon-panel__filters .MuiSelect-icon {
+  color: #A0A7B4 !important;
+  font-size: 17px;
+}
+
+/* =========================================
+   BEACON DIRECTORY HEADING
+========================================= */
+
 .beacon-panel__hierarchy-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  gap: 8px;
+  min-width: 0;
   flex-shrink: 0;
 
-  padding:
-    calc(12px * var(--dashboard-interface-scale, 1))
-    calc(16px * var(--dashboard-interface-scale, 1))
-    calc(5px * var(--dashboard-interface-scale, 1));
+  padding: 10px 14px 6px;
 }
 
 .beacon-panel__section-title {
   color: #A0A7B4 !important;
-  font-size: calc(11px * var(--dashboard-text-scale, 1)) !important;
-  font-weight: 700 !important;
+  font-size: 10px !important;
+  font-weight: 800 !important;
   letter-spacing: 1.2px !important;
+
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+/* Controls positioned beside the directory heading. */
+
+.beacon-panel__directory-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+
+  gap: 8px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+/* =========================================
+   MARK ALL AS SEEN BUTTON
+========================================= */
+
+.beacon-panel__mark-all-seen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+
+  min-height: 25px;
+  padding: 4px 6px;
+
+  border: 1px solid rgba(114, 224, 181, 0.4);
+  border-radius: 4px;
+
+  background: rgba(35, 145, 105, 0.1);
+  color: #9be8c9;
+
+  font: inherit;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition:
+    background 160ms ease,
+    border-color 160ms ease,
+    opacity 160ms ease;
+}
+
+.beacon-panel__mark-all-seen span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+
+  border-radius: 999px;
+
+  background: rgba(114, 224, 181, 0.18);
+  color: #baf5dd;
+
+  font-size: 8px;
+}
+
+.beacon-panel__mark-all-seen:hover:not(:disabled) {
+  border-color: rgba(114, 224, 181, 0.8);
+  background: rgba(35, 145, 105, 0.25);
+}
+
+.beacon-panel__mark-all-seen:focus-visible {
+  outline: 2px solid #72b7ff;
+  outline-offset: 3px;
+}
+
+.beacon-panel__mark-all-seen:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   SEE ALL TOGGLE
+========================================= */
+
+.beacon-panel__see-all-toggle {
+  position: relative;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+
+  flex-shrink: 0;
+
+  color: #dce7f2;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+
+  cursor: pointer;
+  user-select: none;
+}
+
+.beacon-panel__see-all-toggle input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.beacon-panel__see-all-slider {
+  position: relative;
+  display: inline-block;
+
+  width: 29px;
+  height: 16px;
+
+  border: 1px solid rgba(143, 162, 182, 0.55);
+  border-radius: 999px;
+
+  background: rgba(70, 85, 102, 0.55);
+
+  transition:
+    background 160ms ease,
+    border-color 160ms ease;
+}
+
+.beacon-panel__see-all-slider::before {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+
+  width: 10px;
+  height: 10px;
+
+  border-radius: 50%;
+  background: #c5d0dc;
+
+  content: "";
+
+  transition:
+    transform 160ms ease,
+    background 160ms ease;
+}
+
+.beacon-panel__see-all-toggle input:checked + .beacon-panel__see-all-slider {
+  border-color: rgba(65, 190, 145, 0.85);
+  background: rgba(35, 145, 105, 0.35);
+}
+
+.beacon-panel__see-all-toggle input:checked + .beacon-panel__see-all-slider::before {
+  transform: translateX(13px);
+  background: #72e0b5;
+}
+
+.beacon-panel__see-all-toggle input:focus-visible + .beacon-panel__see-all-slider {
+  outline: 2px solid #72b7ff;
+  outline-offset: 3px;
 }
 
 /* =========================================
@@ -343,7 +600,7 @@
 }
 
 /* =========================================
-   SCROLLABLE LIST
+   SCROLLABLE DIRECTORY
 ========================================= */
 
 .beacon-panel__list-container {
@@ -387,7 +644,9 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  padding: calc(28px * var(--dashboard-interface-scale, 1))
+
+  padding:
+    calc(28px * var(--dashboard-interface-scale, 1))
     calc(16px * var(--dashboard-interface-scale, 1));
 }
 
@@ -439,7 +698,9 @@
 
   padding: 8px 10px;
 
+  display: flex;
   justify-content: space-between;
+  align-items: center;
   gap: 8px;
 
   background: linear-gradient(
@@ -456,6 +717,10 @@
 .beacon-panel--collapsed .beacon-panel__collapsed-heading {
   display: flex;
   align-items: center;
+}
+
+.beacon-panel--collapsed .beacon-panel__header-controls {
+  display: flex;
 }
 
 /* =========================================
@@ -495,195 +760,237 @@
 }
 
 /* =========================================
-   UNSEEN MESSAGE CONTROLS
+   RESPONSIVE HEADER
 ========================================= */
 
-.beacon-panel__unseen-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: calc(12px * var(--dashboard-interface-scale, 1));
+@container beacon-panel (max-width: 360px) {
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__header {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+    padding: 12px 58px 12px 14px;
+    align-items: start;
+  }
 
-  padding: calc(10px * var(--dashboard-interface-scale, 1))
-    calc(12px * var(--dashboard-interface-scale, 1));
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__expanded-heading {
+    width: 100%;
+    min-width: 0;
+  }
 
-  margin: 0;
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__header-controls {
+    position: static;
 
-  border: 1px solid rgba(120, 145, 170, 0.2);
-  border-radius: 6px;
+    grid-column: 1 / -1;
 
-  background: rgba(10, 20, 32, 0.38);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  /* Keep collapse button beside the heading. */
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__toggle {
+    position: absolute;
+    top: 12px;
+    right: 14px;
+    z-index: 2;
+  }
 }
 
-.beacon-panel__unseen-view-label {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
+/* =========================================
+   VERY NARROW HEADER
+========================================= */
+
+@container beacon-panel (max-width: 240px) {
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__header {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 9px;
+    padding: 10px 48px 10px 10px;
+    align-items: start;
+  }
+
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__toggle {
+    top: 10px;
+    right: 10px;
+  }
+
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__header-controls {
+    grid-column: 1 / -1;
+
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-start;
+
+    width: 100%;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__header-controls .MuiFormControlLabel-root {
+    width: 100%;
+    min-width: 0;
+    margin: 0;
+  }
+
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__header-controls .MuiFormControlLabel-label {
+    font-size: 11px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__back {
+    align-self: flex-start;
+    flex: 0 0 auto;
+    padding: 6px 8px !important;
+  }
 }
 
-.beacon-panel__unseen-view-label strong {
-  color: #dce7f2;
-  font-size: calc(10px * var(--dashboard-text-scale, 1));
-  font-weight: 800;
-  letter-spacing: 0.8px;
+/* =========================================
+   DIRECTORY HEADING RESPONSIVENESS
+========================================= */
+
+@container beacon-panel (max-width: 300px) {
+  .beacon-panel__hierarchy-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 7px;
+    padding: 9px 10px 6px;
+  }
+
+  .beacon-panel__directory-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 
-.beacon-panel__unseen-view-label span {
-  color: #8fa2b6;
-  font-size: calc(11px * var(--dashboard-text-scale, 1));
+@container beacon-panel (max-width: 240px) {
+  .beacon-panel__directory-actions {
+    gap: 5px;
+  }
+
+  .beacon-panel__mark-all-seen {
+    font-size: 7px;
+    padding: 4px;
+  }
+
+  .beacon-panel__see-all-toggle {
+    font-size: 7px;
+  }
 }
 
-.beacon-panel__unseen-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: calc(12px * var(--dashboard-interface-scale, 1));
-  flex-shrink: 0;
+/* =========================================
+   FILTER RESPONSIVENESS
+========================================= */
+
+@container beacon-panel (max-width: 280px) {
+  .beacon-panel__filters {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 7px;
+    padding: 8px 10px;
+  }
+
+  .beacon-panel__filters > .MuiFormControl-root {
+    width: 100%;
+  }
 }
 
-.beacon-panel__mark-all-seen {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
+/* =========================================
+   DASHBOARD / STUDIO FILTER LAYOUT
+========================================= */
 
-  min-height: calc(30px * var(--dashboard-interface-scale, 1));
-
-  padding:
-    calc(6px * var(--dashboard-interface-scale, 1))
-    calc(9px * var(--dashboard-interface-scale, 1));
-
-  border: 1px solid rgba(114, 224, 181, 0.45);
-  border-radius: 4px;
-
-  background: rgba(35, 145, 105, 0.12);
-  color: #9be8c9;
-
-  font: inherit;
-  font-size: calc(9px * var(--dashboard-text-scale, 1));
-  font-weight: 800;
-  letter-spacing: 0.55px;
-
-  white-space: nowrap;
-  cursor: pointer;
-
-  transition:
-    background 160ms ease,
-    border-color 160ms ease,
-    opacity 160ms ease;
+.dashboard--selected .beacon-panel__filters {
+  gap: 6px;
+  padding: 8px 10px;
 }
 
-.beacon-panel__mark-all-seen span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  min-width: 17px;
-  height: 17px;
-  padding: 0 4px;
-
-  border-radius: 999px;
-
-  background: rgba(114, 224, 181, 0.18);
-  color: #baf5dd;
-
-  font-size: calc(9px * var(--dashboard-text-scale, 1));
+.dashboard--selected .beacon-panel__filters .MuiInputLabel-root {
+  font-size: 8px !important;
 }
 
-.beacon-panel__mark-all-seen:hover:not(:disabled) {
-  border-color: rgba(114, 224, 181, 0.8);
-  background: rgba(35, 145, 105, 0.25);
+.dashboard--selected .beacon-panel__filters .MuiSelect-select {
+  font-size: 9px !important;
+  padding: 6px 20px 6px 7px !important;
 }
 
-.beacon-panel__mark-all-seen:focus-visible {
-  outline: 2px solid #72b7ff;
-  outline-offset: 3px;
+.dashboard--selected .beacon-panel__filters .MuiOutlinedInput-root {
+  min-height: 29px;
 }
 
-.beacon-panel__mark-all-seen:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+.dashboard--selected .beacon-panel__directory-actions {
+  gap: 5px;
 }
 
-.beacon-panel__see-all-toggle {
-  position: relative;
-
-  display: inline-flex;
-  align-items: center;
-  gap: calc(9px * var(--dashboard-interface-scale, 1));
-
-  flex-shrink: 0;
-
-  color: #dce7f2;
-  font-size: calc(10px * var(--dashboard-text-scale, 1));
-  font-weight: 800;
-  letter-spacing: 0.7px;
-
-  cursor: pointer;
-  user-select: none;
+.dashboard--selected .beacon-panel__mark-all-seen {
+  min-height: 22px;
+  padding: 3px 5px;
+  font-size: 7px;
 }
 
-.beacon-panel__see-all-toggle input {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
+.dashboard--selected .beacon-panel__see-all-toggle {
+  font-size: 7px;
+  gap: 4px;
 }
 
-.beacon-panel__see-all-slider {
-  position: relative;
-
-  display: inline-block;
-
-  width: calc(34px * var(--dashboard-interface-scale, 1));
-  height: calc(19px * var(--dashboard-interface-scale, 1));
-
-  border: 1px solid rgba(143, 162, 182, 0.55);
-  border-radius: 999px;
-
-  background: rgba(70, 85, 102, 0.55);
-
-  transition:
-    background 160ms ease,
-    border-color 160ms ease;
+.dashboard--selected .beacon-panel__see-all-slider {
+  width: 26px;
+  height: 15px;
 }
 
-.beacon-panel__see-all-slider::before {
-  position: absolute;
-  top: 2px;
-  left: 2px;
-
-  width: calc(13px * var(--dashboard-interface-scale, 1));
-  height: calc(13px * var(--dashboard-interface-scale, 1));
-
-  border-radius: 50%;
-
-  background: #c5d0dc;
-
-  content: "";
-
-  transition:
-    transform 160ms ease,
-    background 160ms ease;
+.dashboard--selected .beacon-panel__see-all-slider::before {
+  width: 9px;
+  height: 9px;
 }
 
-.beacon-panel__see-all-toggle input:checked + .beacon-panel__see-all-slider {
-  border-color: rgba(65, 190, 145, 0.85);
-  background: rgba(35, 145, 105, 0.35);
+.dashboard--selected .beacon-panel__see-all-toggle input:checked + .beacon-panel__see-all-slider::before {
+  transform: translateX(11px);
 }
 
-.beacon-panel__see-all-toggle input:checked + .beacon-panel__see-all-slider::before {
-  transform: translateX(
-    calc(15px * var(--dashboard-interface-scale, 1))
-  );
+/* =========================================
+   COLLAPSED PANEL RESPONSIVENESS
+========================================= */
 
-  background: #72e0b5;
-}
+@container beacon-panel (max-width: 240px) {
+  .beacon-panel--collapsed .beacon-panel__header {
+    min-height: 60px;
+    height: 60px;
 
-.beacon-panel__see-all-toggle input:focus-visible + .beacon-panel__see-all-slider {
-  outline: 2px solid #72b7ff;
-  outline-offset: 3px;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+
+    padding: 8px;
+    gap: 6px;
+  }
+
+  .beacon-panel--collapsed .beacon-panel__collapsed-heading {
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 6px;
+  }
+
+  .beacon-panel--collapsed .beacon-panel__collapsed-icon {
+    font-size: 20px !important;
+  }
+
+  .beacon-panel--collapsed .beacon-panel__collapsed-title {
+    font-size: 10px !important;
+    letter-spacing: 0.7px !important;
+  }
+
+  .beacon-panel--collapsed .beacon-panel__collapsed-count {
+    display: none;
+  }
+
+  .beacon-panel--collapsed .beacon-panel__toggle {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+  }
 }
 
 /* =========================================
@@ -735,10 +1042,6 @@ html[data-dashboard-high-contrast='true'] .beacon-panel__selection-indicator {
   background: #ffffff;
   border: 1px solid #ffffff;
   box-shadow: 0 0 0 2px #171b22;
-}
-
-html[data-dashboard-high-contrast='true'] .beacon-panel__unseen-toolbar {
-  border: 2px solid #ffffff;
 }
 
 html[data-dashboard-high-contrast='true'] .beacon-panel__mark-all-seen {
@@ -819,27 +1122,16 @@ html[data-dashboard-reduce-animations='true']
 @media (max-width: 600px) {
   .beacon-panel {
     left: 12px;
-    width: calc(100vw - 24px);
+    width: min(320px, calc(100vw - 24px));
 
-    height: max(55%, 320px);
-    max-height: calc(100dvh - 100px);
+    height: min(68dvh, 620px);
+    min-height: 280px;
+    max-height: calc(100dvh - 80px);
   }
 
   .beacon-panel--collapsed {
     width: 174px;
     height: 62px;
     min-height: 0;
-  }
-}
-
-@media (max-width: 480px) {
-  .beacon-panel__unseen-toolbar {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .beacon-panel__unseen-actions {
-    width: 100%;
-    justify-content: space-between;
   }
 }
