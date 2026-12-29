@@ -81,7 +81,7 @@ type MetricStatus = {
 
 // Set to true only when deliberately demonstrating mock Satellite data.
 
-const USE_MOCK_SATELLITE_DATA = false;
+const USE_MOCK_SATELLITE_DATA = true;
 
 // Documented Beacon M operating temperature limits.
 

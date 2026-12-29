@@ -279,7 +279,10 @@ function formatNode(node: string): string {
 }
 
 function formatEventType(eventType: string): string {
-  return eventType.replaceAll('_', ' ').replaceAll(':', ' : ');
+  return eventType
+    .replaceAll('_', ' ')
+    .replaceAll(':', ' : ')
+    .toUpperCase();
 }
 
 function formatValue(

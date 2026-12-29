@@ -17,5 +17,10 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     css: true,
     clearMocks: true,
+
+    include: [
+      'src/test/**/*Test.{ts,tsx}',
+      'src/test/**/*.{test,spec}.{ts,tsx}',
+    ],
   },
 });

@@ -1,12 +1,6 @@
 
 import { defineConfig } from 'cypress';
 
-// =========================================
-// CYPRESS CONFIGURATION
-// Configures Cypress Component Testing
-// using React and Vite.
-// =========================================
-
 export default defineConfig({
   component: {
     devServer: {
@@ -16,5 +10,9 @@ export default defineConfig({
 
     specPattern: 'src/**/*.cy.{js,jsx,ts,tsx}',
     supportFile: 'cypress/support/component.ts',
+
+    // Use a realistic desktop viewport for dashboard tests
+    viewportWidth: 1440,
+    viewportHeight: 1000,
   },
 });
