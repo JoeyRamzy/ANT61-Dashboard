@@ -1,6 +1,14 @@
 
+/**
+ * TelemetryPanel.css
+ *
+ * Styles the Beacon telemetry and Satellite information panel.
+ * Includes telemetry indicators, abnormal-value warnings,
+ * responsive layouts and accessibility preferences.
+ */
+
 /* =========================================
-   TELEMETRY PANEL - MAIN CONTAINER
+   MAIN TELEMETRY PANEL
 ========================================= */
 
 .telemetry-panel {
@@ -16,6 +24,8 @@
   opacity: 0;
   animation: telemetry-appear 500ms ease 150ms forwards !important;
 }
+
+/* Controls the initial panel appearance. */
 
 @keyframes telemetry-appear {
   to {
@@ -94,6 +104,11 @@
   border-bottom-color: #F2CD58;
 }
 
+.telemetry-panel__tab:focus-visible {
+  outline: 2px solid #F2CD58;
+  outline-offset: 3px;
+}
+
 /* =========================================
    PANEL CONTENT
 ========================================= */
@@ -127,7 +142,7 @@
 }
 
 /* =========================================
-   MAIN BEACON AND TELEMETRY SECTIONS
+   MAIN SECTIONS
 ========================================= */
 
 .telemetry-panel__section {
@@ -264,7 +279,7 @@
 }
 
 /* =========================================
-   LIVE TELEMETRY HEADER
+   LIVE TELEMETRY
 ========================================= */
 
 .telemetry-panel__refresh-label {
@@ -292,19 +307,15 @@
   animation: none;
 }
 
-@keyframes telemetry-pulse {
-  0%, 100% {
-    opacity: 1;
-  }
+/* Animates the live telemetry indicator. */
 
-  50% {
-    opacity: 0.4;
-  }
+@keyframes telemetry-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
 }
 
 /* =========================================
    TELEMETRY METRIC CARDS
-   DISPLAY ONLY - NO HOVER INTERACTION
 ========================================= */
 
 .telemetry-panel__metric-grid {
@@ -322,8 +333,6 @@
   background: #202630;
   border: 1px solid #343B46;
   border-radius: 8px;
-
-  /* Intentionally no hover effect or pointer cursor. */
 }
 
 .telemetry-panel__metric-header {
@@ -358,16 +367,29 @@
   font-weight: 500;
 }
 
-.telemetry-panel__icon-success {
+/* =========================================
+   METRIC STATUS LABELS
+========================================= */
+
+.telemetry-panel__metric-status {
+  display: block;
+}
+
+.telemetry-panel__metric-status--normal {
   color: #8ED6A5 !important;
 }
 
-.telemetry-panel__icon-neutral {
+.telemetry-panel__metric-status--warning {
+  color: #FFAAAA !important;
+  font-weight: 800;
+}
+
+.telemetry-panel__metric-status--unavailable {
   color: #AEB6C2 !important;
 }
 
 /* =========================================
-   BATTERY PROGRESS BAR
+   BATTERY PROGRESS
 ========================================= */
 
 .telemetry-panel__progress-track {
@@ -387,7 +409,7 @@
 }
 
 /* =========================================
-   SIGNAL QUALITY BARS
+   SIGNAL QUALITY
 ========================================= */
 
 .telemetry-panel__signal-bars {
@@ -436,6 +458,162 @@
 .telemetry-panel__subheading svg {
   color: #F2CD58;
   font-size: calc(20px * var(--dashboard-telemetry-scale, 1));
+}
+
+/* =========================================
+   TEMPERATURE STATUS
+========================================= */
+
+.telemetry-panel__temperature-status {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  font-size: calc(11px * var(--dashboard-telemetry-scale, 1) * var(--dashboard-text-scale, 1));
+  font-weight: 700;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.telemetry-panel__temperature-status--within-range {
+  color: #8ED6A5;
+}
+
+.telemetry-panel__temperature-status--unavailable {
+  color: #AEB6C2;
+}
+
+.telemetry-panel__temperature-status--outside-range {
+  padding: 5px 9px;
+  margin-top: 2px;
+  color: #FFAAAA !important;
+  background: rgba(220, 38, 38, 0.20);
+  border: 1px solid rgba(248, 75, 75, 0.65);
+  border-radius: 5px;
+  font-size: calc(11px * var(--dashboard-text-scale, 1));
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.telemetry-panel__temperature-status--outside-range::before {
+  content: "⚠";
+  margin-right: 6px;
+  font-size: 14px;
+  font-weight: 900;
+}
+
+/* =========================================
+   GENERIC WARNING STYLING
+========================================= */
+
+/* Highlights abnormal data values. */
+
+.telemetry-panel__data-item--warning {
+  padding: calc(12px * var(--dashboard-interface-scale, 1));
+  background: rgba(220, 38, 38, 0.10);
+  border: 1px solid rgba(248, 75, 75, 0.85);
+  border-left: 4px solid #F05252;
+  border-radius: 8px;
+  box-shadow:
+    0 0 0 1px rgba(248, 75, 75, 0.12),
+    0 0 12px rgba(220, 38, 38, 0.10);
+}
+
+.telemetry-panel__data-item--warning strong {
+  color: #FF7777 !important;
+  font-weight: 900;
+}
+
+/* Reusable warning label displayed beneath affected readings. */
+
+.telemetry-panel__warning-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: 100%;
+  padding: 5px 9px;
+  margin-top: 2px;
+  color: #FFAAAA !important;
+  background: rgba(220, 38, 38, 0.20);
+  border: 1px solid rgba(248, 75, 75, 0.65);
+  border-radius: 5px;
+  font-size: calc(11px * var(--dashboard-text-scale, 1));
+  font-weight: 900;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.telemetry-panel__warning-label::before {
+  content: "⚠";
+  font-size: 14px;
+  font-weight: 900;
+  flex-shrink: 0;
+}
+
+/* Highlights abnormal metric cards. */
+
+.telemetry-panel__metric-card--warning {
+  background: rgba(220, 38, 38, 0.10);
+  border: 1px solid rgba(248, 75, 75, 0.85);
+  border-left: 4px solid #F05252;
+  box-shadow: 0 0 12px rgba(220, 38, 38, 0.10);
+}
+
+/* Highlights the abnormal metric value. */
+
+.telemetry-panel__metric-value--warning {
+  color: #FF7777 !important;
+  font-weight: 900;
+}
+
+/* Highlights the battery progress bar. */
+
+.telemetry-panel__progress-fill--warning {
+  background: #EF4444;
+}
+
+/* Highlights active signal bars when signal quality is poor. */
+
+.telemetry-panel__signal-bar--warning {
+  background: #EF4444;
+}
+
+/* Keeps warning labels compact inside metric cards. */
+
+.telemetry-panel__metric-card .telemetry-panel__warning-label {
+  margin-top: 2px;
+}
+
+/* =========================================
+   CRC VALIDATION
+========================================= */
+
+.telemetry-panel__crc-status--verified {
+  color: #8ED6A5 !important;
+}
+
+.telemetry-panel__crc-status--failed {
+  color: #FF7777 !important;
+}
+
+.telemetry-panel__crc-status--unavailable {
+  color: #A0A0A0 !important;
+}
+
+.telemetry-panel__crc-icon--verified {
+  color: #8ED6A5 !important;
+}
+
+.telemetry-panel__crc-icon--failed {
+  color: #FF7777 !important;
+}
+
+.telemetry-panel__crc-icon--unavailable {
+  color: #A0A0A0 !important;
 }
 
 /* =========================================
@@ -497,6 +675,73 @@
 }
 
 /* =========================================
+   SATELLITE SECTION
+========================================= */
+
+.telemetry-panel__section--satellite {
+  border-left: 3px solid #A78BDB;
+}
+
+.telemetry-panel__section--satellite
+.telemetry-panel__section-title h3 {
+  color: #C1A9F0;
+}
+
+.telemetry-panel__satellite-heading-icon {
+  color: #C1A9F0;
+  font-size: calc(25px * var(--dashboard-text-scale, 1)) !important;
+  flex-shrink: 0;
+}
+
+/* =========================================
+   SATELLITE STATUS
+========================================= */
+
+.telemetry-panel__satellite-status {
+  text-transform: capitalize;
+}
+
+.telemetry-panel__satellite-status--active,
+.telemetry-panel__satellite-status--launched {
+  color: #8ED6A5 !important;
+}
+
+.telemetry-panel__satellite-status--pre_launch {
+  color: #F2CD58 !important;
+}
+
+.telemetry-panel__satellite-status--manufacturing {
+  color: #91BDE2 !important;
+}
+
+.telemetry-panel__satellite-status--decommisioned {
+  color: #E5A0A0 !important;
+}
+
+/* =========================================
+   DEMO DATA NOTICE
+========================================= */
+
+.telemetry-panel__demo-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  color: #FFE08A;
+  background: rgba(242, 205, 88, 0.08);
+  border: 1px solid rgba(242, 205, 88, 0.35);
+  border-radius: 7px;
+  font-size: calc(12px * var(--dashboard-text-scale, 1));
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.telemetry-panel__demo-notice svg {
+  flex-shrink: 0;
+  font-size: 18px;
+}
+
+/* =========================================
    RESPONSIVE LAYOUT
 ========================================= */
 
@@ -542,82 +787,7 @@
 }
 
 /* =========================================
-   SATELLITE SECTION
-========================================= */
-
-.telemetry-panel__section--satellite {
-  border-left: 3px solid #A78BDB;
-}
-
-.telemetry-panel__section--satellite
-.telemetry-panel__section-title h3 {
-  color: #C1A9F0;
-}
-
-.telemetry-panel__satellite-heading-icon {
-  color: #C1A9F0;
-  font-size: calc(25px * var(--dashboard-text-scale, 1)) !important;
-  flex-shrink: 0;
-}
-
-/* =========================================
-   SATELLITE STATUS
-========================================= */
-
-.telemetry-panel__satellite-status {
-  text-transform: capitalize;
-}
-
-.telemetry-panel__satellite-status--active,
-.telemetry-panel__satellite-status--launched {
-  color: #8ED6A5 !important;
-}
-
-.telemetry-panel__satellite-status--pre_launch {
-  color: #F2CD58 !important;
-}
-
-.telemetry-panel__satellite-status--manufacturing {
-  color: #91BDE2 !important;
-}
-
-.telemetry-panel__satellite-status--decommisioned {
-  color: #E5A0A0 !important;
-}
-
-/* =========================================
-   CRC VALIDATION STATUS
-========================================= */
-
-.telemetry-panel__crc-status--verified {
-  color: #8ED6A5 !important;
-}
-
-.telemetry-panel__crc-status--failed {
-  color: #E57373 !important;
-}
-
-.telemetry-panel__crc-status--unavailable {
-  color: #A0A0A0 !important;
-}
-
-/* CRC ICONS */
-
-.telemetry-panel__crc-icon--verified {
-  color: #8ED6A5 !important;
-}
-
-.telemetry-panel__crc-icon--failed {
-  color: #E57373 !important;
-}
-
-.telemetry-panel__crc-icon--unavailable {
-  color: #A0A0A0 !important;
-}
-
-/* =========================================
-   HIGH CONTRAST
-   Consistent near-white text throughout.
+   HIGH CONTRAST ACCESSIBILITY
 ========================================= */
 
 html[data-dashboard-high-contrast='true'] .telemetry-panel {
@@ -625,15 +795,11 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel {
   color: #F2F4F7;
 }
 
-/* All ordinary text uses the same near-white colour. */
-
 html[data-dashboard-high-contrast='true'] .telemetry-panel,
 html[data-dashboard-high-contrast='true'] .telemetry-panel *,
 html[data-dashboard-high-contrast='true'] .telemetry-panel__tooltip-portal {
   color: #F2F4F7 !important;
 }
-
-/* Headings use pure white for hierarchy. */
 
 html[data-dashboard-high-contrast='true'] .telemetry-panel__title,
 html[data-dashboard-high-contrast='true'] .telemetry-panel__section-title h3,
@@ -642,8 +808,6 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel__empty-state h3,
 html[data-dashboard-high-contrast='true'] .telemetry-panel__empty-state strong {
   color: #FFFFFF !important;
 }
-
-/* Status text keeps distinct accessible colours. */
 
 html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__status--active,
 html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__satellite-status--active,
@@ -655,7 +819,9 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__crc
 
 html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__status--inactive,
 html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__satellite-status--decommisioned,
-html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__crc-status--failed {
+html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__crc-status--failed,
+html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__warning-label,
+html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__temperature-status--outside-range {
   color: #FFAAAA !important;
   font-weight: 800;
 }
@@ -676,8 +842,6 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel .telemetry-panel__sat
   font-weight: 800;
 }
 
-/* Stronger panel boundaries and section separation. */
-
 html[data-dashboard-high-contrast='true'] .telemetry-panel__header,
 html[data-dashboard-high-contrast='true'] .telemetry-panel__tabs,
 html[data-dashboard-high-contrast='true'] .telemetry-panel__section,
@@ -692,8 +856,6 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel__section--satellite {
   border-left: 4px solid #FFFFFF;
 }
 
-/* Active tabs use white text and a clear underline. */
-
 html[data-dashboard-high-contrast='true'] .telemetry-panel__tab--active {
   color: #FFFFFF !important;
   border-bottom-color: #FFFFFF;
@@ -701,8 +863,6 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel__tab--active {
   text-decoration-thickness: 2px;
   text-underline-offset: 5px;
 }
-
-/* Improve contrast of progress and signal indicators. */
 
 html[data-dashboard-high-contrast='true'] .telemetry-panel__progress-track {
   border: 2px solid #FFFFFF;
@@ -713,13 +873,36 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel__signal-bar--active {
   background: #FFFFFF;
 }
 
+/* Preserve warning distinction in high contrast mode. */
+
+html[data-dashboard-high-contrast='true']
+.telemetry-panel__data-item--warning,
+html[data-dashboard-high-contrast='true']
+.telemetry-panel__metric-card--warning {
+  border: 2px solid #FFFFFF;
+  border-left: 5px solid #FFFFFF;
+  background: #242424;
+  box-shadow: none;
+}
+
+html[data-dashboard-high-contrast='true']
+.telemetry-panel__warning-label,
+html[data-dashboard-high-contrast='true']
+.telemetry-panel__temperature-status--outside-range {
+  color: #FFFFFF !important;
+  border-color: #FFFFFF;
+  background: #3A2020;
+}
+
 html[data-dashboard-high-contrast='true'] .telemetry-panel__signal-bar {
   border: 1px solid #AAB4C0;
 }
 
 /* =========================================
-   COLOUR-BLIND FRIENDLY
+   COLOUR-BLIND-FRIENDLY INDICATORS
 ========================================= */
+
+/* Adds symbols so status is not communicated by colour alone. */
 
 html[data-dashboard-colour-blind-friendly='true']
 .telemetry-panel__status--active::before,
@@ -742,6 +925,8 @@ html[data-dashboard-colour-blind-friendly='true']
   content: "✕ ";
   font-weight: 900;
 }
+
+/* Warning symbols are already provided by the warning label. */
 
 html[data-dashboard-colour-blind-friendly='true']
 .telemetry-panel__status--neutral::before,
@@ -772,8 +957,6 @@ html[data-dashboard-colour-blind-friendly='true']
    REDUCED MOTION
 ========================================= */
 
-/* Disable motion without hiding telemetry content. */
-
 html[data-dashboard-reduce-animations='true'] .telemetry-panel,
 html[data-dashboard-reduce-animations='true'] .telemetry-panel *,
 html[data-dashboard-reduce-animations='true'] .telemetry-panel *::before,
@@ -782,15 +965,11 @@ html[data-dashboard-reduce-animations='true'] .telemetry-panel *::after {
   transition: none !important;
 }
 
-/* Restore visibility because the entrance animation is disabled. */
-
 html[data-dashboard-reduce-animations='true'] .telemetry-panel {
   opacity: 1 !important;
   visibility: visible !important;
   transform: none !important;
 }
-
-/* Keep all telemetry content visible. */
 
 html[data-dashboard-reduce-animations='true'] .telemetry-panel__content,
 html[data-dashboard-reduce-animations='true'] .telemetry-panel__details,
@@ -803,15 +982,13 @@ html[data-dashboard-reduce-animations='true'] .telemetry-panel__data-grid {
   visibility: visible !important;
 }
 
-/* Keep live indicators visible without pulsing. */
-
 html[data-dashboard-reduce-animations='true']
 .telemetry-panel .telemetry-panel__live-dot {
   animation: none !important;
   opacity: 1 !important;
 }
 
-/* Also respect the operating system's reduced-motion preference. */
+/* Respects the operating system's reduced-motion preference. */
 
 @media (prefers-reduced-motion: reduce) {
   .telemetry-panel,

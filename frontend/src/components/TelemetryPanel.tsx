@@ -1,4 +1,11 @@
 
+/**
+ * TelemetryPanel.tsx
+ *
+ * Displays Beacon telemetry and the associated Satellite record.
+ * Includes telemetry health indicators and abnormal-value warnings.
+ */
+
 import { useEffect, useState } from 'react';
 
 import type {
@@ -7,9 +14,7 @@ import type {
   Satellite,
 } from '../api/telemetry';
 
-import {
-  getSatelliteByUid,
-} from '../api/telemetry';
+import { getSatelliteByUid } from '../api/telemetry';
 
 import BatteryChargingFullIcon from '@mui/icons-material/BatteryChargingFull';
 import SignalCellularAltIcon from '@mui/icons-material/SignalCellularAlt';
@@ -41,11 +46,29 @@ type CrcStatus = {
   className: string;
 };
 
-// =========================================
-// TEMPORARY MOCK SATELLITE DATA
-// =========================================
+type TemperatureStatus = {
+  label: string;
+  description: string;
+  className: string;
+};
+
+type MetricStatus = {
+  label: string;
+  description: string;
+  className: string;
+};
 
 const USE_MOCK_SATELLITE_DATA = true;
+
+// Documented Beacon M operating temperature limits.
+const BEACON_TEMPERATURE_MIN = -45;
+const BEACON_TEMPERATURE_MAX = 70;
+
+// Initial operational warning thresholds.
+// These are not manufacturer-specified hardware limits.
+const BATTERY_LOW_THRESHOLD = 10;
+const SIGNAL_POOR_THRESHOLD = 2;
+const LATENCY_HIGH_THRESHOLD = 3000;
 
 const MOCK_SATELLITE: Satellite = {
   uid: '208349fc-d3e3-4fbc-8339-a379fe2763ab',
@@ -64,9 +87,243 @@ const MOCK_SATELLITE: Satellite = {
   orbit_p_perigee: 530,
 };
 
-// =========================================
-// HELPER FUNCTIONS
-// =========================================
+/* =========================================
+   GENERAL VALIDATION
+========================================= */
+
+// Checks whether a numeric reading is available and valid.
+// The type predicate tells TypeScript the value is a number when true.
+
+function isValidNumber(
+  value: number | null | undefined
+): value is number {
+  return (
+    value !== null &&
+    value !== undefined &&
+    Number.isFinite(value)
+  );
+}
+
+/* =========================================
+   BATTERY STATUS
+========================================= */
+
+// Determines whether the battery should display a low-power warning.
+
+function isBatteryLow(
+  batteryRemaining: number | null | undefined,
+  batteryCharging: boolean | null | undefined
+): boolean {
+  if (
+    !isValidNumber(batteryRemaining) ||
+    batteryCharging === true
+  ) {
+    return false;
+  }
+
+  return batteryRemaining <= BATTERY_LOW_THRESHOLD;
+}
+
+// Returns the appropriate battery status for display.
+
+function getBatteryStatus(
+  batteryRemaining: number | null | undefined,
+  batteryCharging: boolean | null | undefined
+): MetricStatus {
+  if (!isValidNumber(batteryRemaining)) {
+    return {
+      label: 'Unavailable',
+      description: 'Battery remaining information is unavailable.',
+      className: 'unavailable',
+    };
+  }
+
+  if (batteryCharging === true) {
+    return {
+      label: 'Charging',
+      description: 'The Beacon is currently charging. Low-battery warning is suppressed.',
+      className: 'normal',
+    };
+  }
+
+  if (batteryRemaining <= BATTERY_LOW_THRESHOLD) {
+    return {
+      label: 'Low battery',
+      description: `Battery remaining is ${batteryRemaining.toFixed(1)}%. The operational warning threshold is ${BATTERY_LOW_THRESHOLD}%.`,
+      className: 'warning',
+    };
+  }
+
+  return {
+    label: 'Normal',
+    description: 'Battery remaining is above the configured low-battery warning threshold.',
+    className: 'normal',
+  };
+}
+
+/* =========================================
+   SIGNAL QUALITY STATUS
+========================================= */
+
+// Determines whether the signal quality should display a warning.
+
+function isSignalPoor(
+  signalQuality: number | null | undefined
+): boolean {
+  if (!isValidNumber(signalQuality)) {
+    return false;
+  }
+
+  return signalQuality <= SIGNAL_POOR_THRESHOLD;
+}
+
+// Returns the appropriate signal quality status for display.
+
+function getSignalStatus(
+  signalQuality: number | null | undefined
+): MetricStatus {
+  if (!isValidNumber(signalQuality)) {
+    return {
+      label: 'Unavailable',
+      description: 'Signal quality information is unavailable.',
+      className: 'unavailable',
+    };
+  }
+
+  if (signalQuality <= SIGNAL_POOR_THRESHOLD) {
+    return {
+      label: 'Poor signal',
+      description: `Signal quality is ${signalQuality}/10. The operational warning threshold is ${SIGNAL_POOR_THRESHOLD}/10 or below.`,
+      className: 'warning',
+    };
+  }
+
+  return {
+    label: 'Normal',
+    description: 'Signal quality is above the configured poor-signal warning threshold.',
+    className: 'normal',
+  };
+}
+
+/* =========================================
+   LATENCY STATUS
+========================================= */
+
+// Determines whether communication latency should display a warning.
+
+function isLatencyHigh(
+  latency: number | null | undefined
+): boolean {
+  if (!isValidNumber(latency) || latency < 0) {
+    return false;
+  }
+
+  return latency >= LATENCY_HIGH_THRESHOLD;
+}
+
+// Returns the appropriate latency status for display.
+
+function getLatencyStatus(
+  latency: number | null | undefined
+): MetricStatus {
+  if (!isValidNumber(latency) || latency < 0) {
+    return {
+      label: 'Unavailable',
+      description: 'Communication latency information is unavailable or invalid.',
+      className: 'unavailable',
+    };
+  }
+
+  if (latency >= LATENCY_HIGH_THRESHOLD) {
+    return {
+      label: 'High latency',
+      description: `Communication delay is ${latency.toFixed(0)} ms. The operational warning threshold is ${LATENCY_HIGH_THRESHOLD} ms.`,
+      className: 'warning',
+    };
+  }
+
+  return {
+    label: 'Normal',
+    description: 'Communication latency is below the configured high-latency warning threshold.',
+    className: 'normal',
+  };
+}
+
+/* =========================================
+   TEMPERATURE STATUS
+========================================= */
+
+// Checks whether a temperature reading is valid.
+
+function isValidTemperature(
+  temperature: number | null | undefined
+): temperature is number {
+  return isValidNumber(temperature);
+}
+
+// Checks whether a Beacon M temperature is outside its documented operating range.
+
+function isTemperatureOutsideRange(
+  temperature: number | null | undefined,
+  beaconType: Beacon['beacon_type']
+): boolean {
+  if (beaconType !== 'M' || !isValidTemperature(temperature)) {
+    return false;
+  }
+
+  return (
+    temperature < BEACON_TEMPERATURE_MIN ||
+    temperature > BEACON_TEMPERATURE_MAX
+  );
+}
+
+// Returns the appropriate temperature status for display.
+
+function getTemperatureStatus(
+  temperature: number | null | undefined,
+  beaconType: Beacon['beacon_type']
+): TemperatureStatus {
+  if (!isValidTemperature(temperature)) {
+    return {
+      label: 'Unavailable',
+      description: 'Temperature reading is unavailable or invalid.',
+      className: 'unavailable',
+    };
+  }
+
+  // Only apply the documented operating range to Beacon M.
+
+  if (beaconType !== 'M') {
+    return {
+      label: 'Reading available',
+      description: 'Temperature reading received. No documented operating range is configured for this Beacon type.',
+      className: 'within-range',
+    };
+  }
+
+  if (
+    temperature < BEACON_TEMPERATURE_MIN ||
+    temperature > BEACON_TEMPERATURE_MAX
+  ) {
+    return {
+      label: 'Outside operating range',
+      description: `Temperature is outside the documented Beacon M operating range of ${BEACON_TEMPERATURE_MIN}°C to ${BEACON_TEMPERATURE_MAX}°C.`,
+      className: 'outside-range',
+    };
+  }
+
+  return {
+    label: 'Within operating range',
+    description: `Temperature is within the documented Beacon M operating range of ${BEACON_TEMPERATURE_MIN}°C to ${BEACON_TEMPERATURE_MAX}°C.`,
+    className: 'within-range',
+  };
+}
+
+/* =========================================
+   CRC STATUS
+========================================= */
+
+// Returns the appropriate CRC validation status.
 
 function getCrcStatus(
   crcVerified: boolean | null | undefined
@@ -94,25 +351,31 @@ function getCrcStatus(
   };
 }
 
+/* =========================================
+   GENERAL HELPERS
+========================================= */
+
+// Shortens a UUID for compact display.
+
 function shortenId(uid: string) {
   return uid.slice(0, 8);
 }
+
+// Formats a numeric value with optional decimal places and units.
 
 function formatValue(
   value: number | null | undefined,
   decimals = 1,
   unit = ''
 ) {
-  if (
-    value === null ||
-    value === undefined ||
-    !Number.isFinite(value)
-  ) {
+  if (!isValidNumber(value)) {
     return 'N/A';
   }
 
   return `${value.toFixed(decimals)}${unit}`;
 }
+
+// Formats a timestamp for local display.
 
 function formatTimestamp(timestamp: string | null | undefined) {
   if (!timestamp) {
@@ -128,6 +391,8 @@ function formatTimestamp(timestamp: string | null | undefined) {
   return date.toLocaleString();
 }
 
+// Formats a date without applying a timezone offset.
+
 function formatDate(dateString: string | null | undefined) {
   if (!dateString) {
     return 'N/A';
@@ -142,6 +407,8 @@ function formatDate(dateString: string | null | undefined) {
   return date.toLocaleDateString();
 }
 
+// Converts an enum-style status into readable text.
+
 function formatStatus(status: string | null | undefined) {
   if (!status) {
     return 'Unknown';
@@ -152,9 +419,9 @@ function formatStatus(status: string | null | undefined) {
   );
 }
 
-// =========================================
-// TELEMETRY PANEL
-// =========================================
+/* =========================================
+   TELEMETRY PANEL
+========================================= */
 
 function TelemetryPanel({
   beacon,
@@ -167,12 +434,14 @@ function TelemetryPanel({
   const [satelliteError, setSatelliteError] = useState<string | null>(null);
   const [isMockSatellite, setIsMockSatellite] = useState(false);
 
-  // =========================================
-  // FETCH SATELLITE INFORMATION
-  // =========================================
+  /* =========================================
+     FETCH SATELLITE INFORMATION
+  ========================================= */
 
   useEffect(() => {
     let cancelled = false;
+
+    // Retrieves the Satellite associated with the current Beacon.
 
     async function loadSatellite() {
       if (activeTab !== 'satellite') {
@@ -232,35 +501,61 @@ function TelemetryPanel({
     };
   }, [activeTab, beacon.satellite_uid]);
 
-  // =========================================
-  // TELEMETRY DISPLAY VALUES
-  // =========================================
+  /* =========================================
+     TELEMETRY DISPLAY VALUES
+  ========================================= */
 
   const batteryPercentage = telemetry?.battery_remaining ?? null;
 
-  const batteryWidth =
-    batteryPercentage !== null
-      ? `${Math.min(Math.max(batteryPercentage, 0), 100)}%`
-      : '0%';
+  const batteryWidth = isValidNumber(batteryPercentage)
+    ? `${Math.min(Math.max(batteryPercentage, 0), 100)}%`
+    : '0%';
+
+  const batteryLow = isBatteryLow(
+    batteryPercentage,
+    telemetry?.battery_charging
+  );
+
+  const batteryStatus = getBatteryStatus(
+    batteryPercentage,
+    telemetry?.battery_charging
+  );
 
   const signalQuality = telemetry?.signal_quality ?? null;
 
-  const validSignal =
-    signalQuality !== null && Number.isFinite(signalQuality)
-      ? Math.min(Math.max(Math.round(signalQuality), 0), 10)
-      : null;
+  const validSignal = isValidNumber(signalQuality)
+    ? Math.min(Math.max(Math.round(signalQuality), 0), 10)
+    : null;
+
+  const signalPoor = isSignalPoor(signalQuality);
+  const signalStatus = getSignalStatus(signalQuality);
+
+  const latencyHigh = isLatencyHigh(telemetry?.latency);
+  const latencyStatus = getLatencyStatus(telemetry?.latency);
 
   const hasLocation =
     telemetry?.location_latitude !== null &&
     telemetry?.location_latitude !== undefined &&
     telemetry?.location_longitude !== null &&
-    telemetry?.location_longitude !== undefined;
+    telemetry?.location_longitude !== undefined &&
+    Number.isFinite(telemetry.location_latitude) &&
+    Number.isFinite(telemetry.location_longitude);
 
   const crcStatus = getCrcStatus(telemetry?.crc_verified);
 
-  // =========================================
-  // RENDER
-  // =========================================
+  const temperatureStatus = getTemperatureStatus(
+    telemetry?.temperature,
+    beacon.beacon_type
+  );
+
+  const temperatureOutsideRange = isTemperatureOutsideRange(
+    telemetry?.temperature,
+    beacon.beacon_type
+  );
+
+  /* =========================================
+     RENDER
+  ========================================= */
 
   return (
     <section className="dashboard__telemetry telemetry-panel">
@@ -281,7 +576,11 @@ function TelemetryPanel({
 
       {/* TABS */}
 
-      <div className="telemetry-panel__tabs">
+      <div
+        className="telemetry-panel__tabs"
+        role="tablist"
+        aria-label="Asset information"
+      >
         <button
           className={
             activeTab === 'beacon'
@@ -289,6 +588,8 @@ function TelemetryPanel({
               : 'telemetry-panel__tab'
           }
           onClick={() => setActiveTab('beacon')}
+          role="tab"
+          aria-selected={activeTab === 'beacon'}
         >
           Beacon
         </button>
@@ -300,6 +601,8 @@ function TelemetryPanel({
               : 'telemetry-panel__tab'
           }
           onClick={() => setActiveTab('satellite')}
+          role="tab"
+          aria-selected={activeTab === 'satellite'}
         >
           Satellite
         </button>
@@ -418,37 +721,78 @@ function TelemetryPanel({
 
                   <div className="telemetry-panel__metric-grid">
 
-                    <div className="telemetry-panel__metric-card">
+                    {/* BATTERY */}
+
+                    <div
+                      className={`telemetry-panel__metric-card ${
+                        batteryLow
+                          ? 'telemetry-panel__metric-card--warning'
+                          : ''
+                      }`}
+                      title={batteryStatus.description}
+                    >
                       <div className="telemetry-panel__metric-header">
                         <BatteryChargingFullIcon />
                         <span>BATTERY</span>
                       </div>
 
-                      <strong className="telemetry-panel__metric-value">
+                      <strong
+                        className={`telemetry-panel__metric-value ${
+                          batteryLow
+                            ? 'telemetry-panel__metric-value--warning'
+                            : ''
+                        }`}
+                      >
                         {formatValue(batteryPercentage, 1, '%')}
                       </strong>
 
                       <div className="telemetry-panel__progress-track">
                         <div
-                          className="telemetry-panel__progress-fill"
+                          className={`telemetry-panel__progress-fill ${
+                            batteryLow
+                              ? 'telemetry-panel__progress-fill--warning'
+                              : ''
+                          }`}
                           style={{ width: batteryWidth }}
                         />
                       </div>
 
-                      <span className="telemetry-panel__metric-caption">
-                        {telemetry.battery_charging
-                          ? 'Charging'
-                          : 'Not charging'}
+                      <span
+                        className={`telemetry-panel__metric-caption telemetry-panel__metric-status telemetry-panel__metric-status--${batteryStatus.className}`}
+                        role={batteryLow ? 'status' : undefined}
+                      >
+                        {batteryStatus.label}
                       </span>
+
+                      {batteryLow && (
+                        <span className="telemetry-panel__warning-label">
+                          Low battery
+                        </span>
+                      )}
                     </div>
 
-                    <div className="telemetry-panel__metric-card">
+                    {/* SIGNAL QUALITY */}
+
+                    <div
+                      className={`telemetry-panel__metric-card ${
+                        signalPoor
+                          ? 'telemetry-panel__metric-card--warning'
+                          : ''
+                      }`}
+                      title={signalStatus.description}
+                    >
                       <div className="telemetry-panel__metric-header">
                         <SignalCellularAltIcon />
                         <span>SIGNAL QUALITY</span>
                       </div>
 
-                      <strong className="telemetry-panel__metric-value">
+                      <strong
+                        className={`telemetry-panel__metric-value ${
+                          signalPoor
+                            ? 'telemetry-panel__metric-value--warning'
+                            : ''
+                        }`}
+                      >
                         {validSignal !== null
                           ? `${validSignal}/10`
                           : 'N/A'}
@@ -458,38 +802,82 @@ function TelemetryPanel({
                         {Array.from({ length: 10 }, (_, index) => (
                           <span
                             key={index}
-                            className={
+                            className={[
+                              'telemetry-panel__signal-bar',
                               validSignal !== null && index < validSignal
-                                ? 'telemetry-panel__signal-bar telemetry-panel__signal-bar--active'
-                                : 'telemetry-panel__signal-bar'
-                            }
+                                ? 'telemetry-panel__signal-bar--active'
+                                : '',
+                              signalPoor && validSignal !== null && index < validSignal
+                                ? 'telemetry-panel__signal-bar--warning'
+                                : '',
+                            ].filter(Boolean).join(' ')}
                           />
                         ))}
                       </div>
 
-                      <span className="telemetry-panel__metric-caption">
-                        Latest signal reading
+                      <span
+                        className={`telemetry-panel__metric-caption telemetry-panel__metric-status telemetry-panel__metric-status--${signalStatus.className}`}
+                        role={signalPoor ? 'status' : undefined}
+                      >
+                        {signalStatus.label}
                       </span>
+
+                      {signalPoor && (
+                        <span className="telemetry-panel__warning-label">
+                          Poor signal quality
+                        </span>
+                      )}
                     </div>
 
-                    <div className="telemetry-panel__metric-card">
+                    {/* LATENCY */}
+
+                    <div
+                      className={`telemetry-panel__metric-card ${
+                        latencyHigh
+                          ? 'telemetry-panel__metric-card--warning'
+                          : ''
+                      }`}
+                      title={latencyStatus.description}
+                    >
                       <div className="telemetry-panel__metric-header">
                         <SpeedIcon />
                         <span>LATENCY</span>
                       </div>
 
-                      <strong className="telemetry-panel__metric-value">
+                      <strong
+                        className={`telemetry-panel__metric-value ${
+                          latencyHigh
+                            ? 'telemetry-panel__metric-value--warning'
+                            : ''
+                        }`}
+                      >
                         {formatValue(telemetry.latency, 0, ' ms')}
                       </strong>
 
-                      <span className="telemetry-panel__metric-caption">
-                        Communication delay
+                      <span
+                        className={`telemetry-panel__metric-caption telemetry-panel__metric-status telemetry-panel__metric-status--${latencyStatus.className}`}
+                        role={latencyHigh ? 'status' : undefined}
+                      >
+                        {latencyStatus.label}
                       </span>
+
+                      {latencyHigh && (
+                        <span className="telemetry-panel__warning-label">
+                          High communication delay
+                        </span>
+                      )}
                     </div>
 
                     {/* CRC VALIDATION */}
 
-                    <div className="telemetry-panel__metric-card">
+                    <div
+                      className={`telemetry-panel__metric-card ${
+                        crcStatus.className === 'failed'
+                          ? 'telemetry-panel__metric-card--warning'
+                          : ''
+                      }`}
+                      title={crcStatus.description}
+                    >
                       <div className="telemetry-panel__metric-header">
 
                         {crcStatus.className === 'verified' ? (
@@ -512,6 +900,12 @@ function TelemetryPanel({
                       <span className="telemetry-panel__metric-caption">
                         {crcStatus.description}
                       </span>
+
+                      {crcStatus.className === 'failed' && (
+                        <span className="telemetry-panel__warning-label">
+                          Integrity check failed
+                        </span>
+                      )}
                     </div>
 
                   </div>
@@ -524,7 +918,20 @@ function TelemetryPanel({
 
                   <div className="telemetry-panel__data-grid">
 
-                    <div className="telemetry-panel__data-item">
+                    {/* TEMPERATURE */}
+
+                    <div
+                      className={
+                        temperatureOutsideRange
+                          ? 'telemetry-panel__data-item telemetry-panel__data-item--warning'
+                          : 'telemetry-panel__data-item'
+                      }
+                      aria-label={
+                        temperatureOutsideRange
+                          ? temperatureStatus.description
+                          : undefined
+                      }
+                    >
                       <span>
                         <ThermostatIcon className="telemetry-panel__inline-icon" />
                         Temperature
@@ -533,7 +940,25 @@ function TelemetryPanel({
                       <strong>
                         {formatValue(telemetry.temperature, 1, ' °C')}
                       </strong>
+
+                      <span
+                        className={`telemetry-panel__temperature-status telemetry-panel__temperature-status--${temperatureStatus.className}`}
+                        title={temperatureStatus.description}
+                      >
+                        {temperatureStatus.label}
+                      </span>
+
+                      {temperatureOutsideRange && (
+                        <span
+                          className="telemetry-panel__warning-label"
+                          role="status"
+                        >
+                          Outside documented limits
+                        </span>
+                      )}
                     </div>
+
+                    {/* ALTITUDE */}
 
                     <div className="telemetry-panel__data-item">
                       <span>
@@ -605,6 +1030,8 @@ function TelemetryPanel({
                     MOVEMENT & ORIENTATION
                   </div>
 
+                  {/* LINEAR ACCELERATION */}
+
                   <div className="telemetry-panel__subheading">
                     <SensorsIcon />
                     <span>LINEAR ACCELERATION</span>
@@ -642,6 +1069,8 @@ function TelemetryPanel({
 
                   </div>
 
+                  {/* ANGULAR VELOCITY */}
+
                   <div className="telemetry-panel__subheading">
                     <ExploreIcon />
                     <span>ANGULAR VELOCITY</span>
@@ -678,6 +1107,8 @@ function TelemetryPanel({
                     </div>
 
                   </div>
+
+                  {/* ORIENTATION */}
 
                   <div className="telemetry-panel__subheading">
                     <ExploreIcon />
