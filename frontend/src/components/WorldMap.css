@@ -1,9 +1,23 @@
 
+/**
+ * WorldMap.css
+ *
+ * Purpose:
+ * Styles the interactive Leaflet world map and its Beacon markers.
+ *
+ * Responsibilities:
+ * - Style custom Beacon markers and labels.
+ * - Display unseen-message notification badges.
+ * - Highlight hovered Beacons and dim inactive Beacons.
+ * - Support dashboard visual and accessibility settings.
+ * - Respect reduced-motion preferences.
+ */
+
 /* =========================================
    LEAFLET BEACON MARKERS
 ========================================= */
 
-/* Remove Leaflet's default marker styling */
+/* Removes Leaflet's default marker background and border. */
 
 .beacon-map-icon {
   background: transparent;
@@ -142,7 +156,7 @@
 
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
 
-  /* Keep marker clicks working through the badge. */
+  /* Keeps marker interactions working through the badge. */
   pointer-events: none;
 }
 

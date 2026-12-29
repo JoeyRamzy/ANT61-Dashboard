@@ -1,6 +1,32 @@
 
+/*
+ * ============================================================
+ * BEACON PANEL STYLES
+ * ============================================================
+ *
+ * Purpose:
+ * Defines the appearance and responsive behaviour of the
+ * Beacon control panel in ANT61 Mission Control.
+ *
+ * Main styling:
+ * - Expanded and collapsed panel layouts.
+ * - Panel header and navigation controls.
+ * - Team and Satellite filters.
+ * - Beacon directory and grouped Beacon rows.
+ * - Notification and unseen-message controls.
+ * - Selected Beacon and group indicators.
+ * - Responsive container and viewport layouts.
+ * - High contrast and colour-blind-friendly appearance.
+ * - Reduced motion accessibility support.
+ *
+ * Component:
+ * BeaconPanel.tsx
+ *
+ * ============================================================
+ */
+
 /* =========================================
-   BEACON PANEL - MAIN CONTAINER
+   MAIN PANEL CONTAINER
 ========================================= */
 
 .beacon-panel {
@@ -21,10 +47,10 @@
   flex-direction: column;
   overflow: hidden;
 
-  background: #171B22 !important;
-  color: #FFFFFF;
+  background: var(--dashboard-panel, #171B22) !important;
+  color: var(--dashboard-text, #FFFFFF);
 
-  border: 1px solid #343B46;
+  border: 1px solid var(--dashboard-border, #343B46);
   border-radius: 12px !important;
 
   box-shadow:
@@ -92,7 +118,7 @@
 }
 
 .beacon-panel__title {
-  color: #F2CD58 !important;
+  color: var(--dashboard-accent, #F2CD58) !important;
   font-size: calc(15px * var(--dashboard-text-scale, 1)) !important;
   font-weight: 800 !important;
   letter-spacing: 1.2px !important;
@@ -102,7 +128,7 @@
 }
 
 .beacon-panel__subtitle {
-  color: #A0A7B4 !important;
+  color: var(--dashboard-muted, #A0A7B4) !important;
   font-size: calc(11px * var(--dashboard-text-scale, 1)) !important;
   letter-spacing: 0.2px;
 
@@ -139,7 +165,7 @@
 
 .beacon-panel__collapsed-icon {
   flex-shrink: 0;
-  color: #F2CD58 !important;
+  color: var(--dashboard-accent, #F2CD58) !important;
   font-size: calc(25px * var(--dashboard-text-scale, 1)) !important;
 
   filter: drop-shadow(
@@ -154,7 +180,7 @@
 }
 
 .beacon-panel__collapsed-title {
-  color: #F2CD58 !important;
+  color: var(--dashboard-accent, #F2CD58) !important;
   font-size: calc(12px * var(--dashboard-text-scale, 1)) !important;
   font-weight: 800 !important;
   letter-spacing: 1.2px !important;
@@ -162,10 +188,11 @@
 }
 
 .beacon-panel__collapsed-count {
-  color: #A0A7B4 !important;
+  color: var(--dashboard-muted, #A0A7B4) !important;
   font-size: calc(10px * var(--dashboard-text-scale, 1)) !important;
   white-space: nowrap;
 }
+
 
 /* =========================================
    EXPAND / COLLAPSE BUTTON
@@ -174,10 +201,16 @@
 .beacon-panel__toggle {
   flex-shrink: 0;
 
-  width: calc(34px * var(--dashboard-interface-scale, 1));
-  height: calc(34px * var(--dashboard-interface-scale, 1));
+  width: calc(38px * var(--dashboard-interface-scale, 1));
+  height: calc(38px * var(--dashboard-interface-scale, 1));
 
-  color: #A0A7B4 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0 !important;
+
+  color: var(--dashboard-muted, #A0A7B4) !important;
 
   border: 1px solid #414A58 !important;
   border-radius: 8px !important;
@@ -191,6 +224,59 @@
     box-shadow 250ms ease !important;
 }
 
+/* Keep both left and right arrows identical in size and alignment. */
+
+.beacon-panel__toggle .MuiSvgIcon-root {
+  display: block;
+
+  width: 28px !important;
+  height: 28px !important;
+
+  font-size: 28px !important;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.beacon-panel__toggle:hover {
+  color: var(--dashboard-accent, #F2CD58) !important;
+  background: rgba(242, 205, 88, 0.1) !important;
+  border-color: var(--dashboard-accent, #F2CD58) !important;
+
+  box-shadow: 0 0 10px rgba(242, 205, 88, 0.12);
+}
+
+/* Keyboard accessibility. */
+
+.beacon-panel__toggle:focus-visible {
+  outline: 2px solid var(--dashboard-focus-color, #F2CD58);
+  outline-offset: 3px;
+}
+
+/* =========================================
+   COLLAPSED PANEL TOGGLE
+========================================= */
+
+.beacon-panel--collapsed .beacon-panel__toggle {
+  width: 38px;
+  height: 38px;
+}
+
+/* Keep the icon consistent in narrow collapsed panels. */
+
+@container beacon-panel (max-width: 240px) {
+  .beacon-panel--collapsed .beacon-panel__toggle {
+    width: 30px;
+    height: 30px;
+  }
+
+  .beacon-panel--collapsed .beacon-panel__toggle .MuiSvgIcon-root {
+    width: 24px !important;
+    height: 24px !important;
+    font-size: 24px !important;
+  }
+}
+
+
 /* =========================================
    BACK TO MAP BUTTON
 ========================================= */
@@ -203,7 +289,7 @@
     calc(6px * var(--dashboard-interface-scale, 1))
     calc(12px * var(--dashboard-interface-scale, 1)) !important;
 
-  color: #A0A7B4 !important;
+  color: var(--dashboard-muted, #A0A7B4) !important;
   font-size: calc(11px * var(--dashboard-text-scale, 1)) !important;
   font-weight: 700 !important;
   letter-spacing: 0.3px !important;
@@ -223,9 +309,9 @@
 
 .beacon-panel__back:hover,
 .beacon-panel__toggle:hover {
-  color: #F2CD58 !important;
+  color: var(--dashboard-accent, #F2CD58) !important;
   background: rgba(242, 205, 88, 0.1) !important;
-  border-color: #F2CD58 !important;
+  border-color: var(--dashboard-accent, #F2CD58) !important;
 
   box-shadow:
     0 0 10px rgba(242, 205, 88, 0.12);
@@ -255,7 +341,7 @@
 
 .beacon-panel__divider {
   flex-shrink: 0;
-  border-color: #343B46 !important;
+  border-color: var(--dashboard-border, #343B46) !important;
 }
 
 /* =========================================
@@ -334,7 +420,7 @@
 }
 
 .beacon-panel__filters .MuiSelect-icon {
-  color: #A0A7B4 !important;
+  color: var(--dashboard-muted, #A0A7B4) !important;
   font-size: 17px;
 }
 
@@ -355,7 +441,7 @@
 }
 
 .beacon-panel__section-title {
-  color: #A0A7B4 !important;
+  color: var(--dashboard-muted, #A0A7B4) !important;
   font-size: 10px !important;
   font-weight: 800 !important;
   letter-spacing: 1.2px !important;
@@ -432,7 +518,7 @@
 }
 
 .beacon-panel__mark-all-seen:focus-visible {
-  outline: 2px solid #72b7ff;
+  outline: 2px solid var(--dashboard-focus-color, #72b7ff);
   outline-offset: 3px;
 }
 
@@ -454,7 +540,7 @@
 
   flex-shrink: 0;
 
-  color: #dce7f2;
+  color: #DCE7F2;
   font-size: 8px;
   font-weight: 800;
   letter-spacing: 0.4px;
@@ -516,7 +602,7 @@
 }
 
 .beacon-panel__see-all-toggle input:focus-visible + .beacon-panel__see-all-slider {
-  outline: 2px solid #72b7ff;
+  outline: 2px solid var(--dashboard-focus-color, #72b7ff);
   outline-offset: 3px;
 }
 
@@ -534,7 +620,21 @@
     calc(16px * var(--dashboard-interface-scale, 1));
 
   background: #202630;
-  border-top: 1px solid #343B46;
+  border-top: 1px solid var(--dashboard-border, #343B46);
+
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+
+.beacon-panel__team-heading:hover {
+  background-color: rgba(255, 255, 255, 0.045);
+}
+
+.beacon-panel__team-heading:focus-visible {
+  outline: 2px solid var(--dashboard-focus-color, #F2CD58);
+  outline-offset: -2px;
+  z-index: 1;
+  position: relative;
 }
 
 .beacon-panel__team-icon {
@@ -550,7 +650,7 @@
 }
 
 .beacon-panel__group-count {
-  color: #A0A7B4 !important;
+  color: var(--dashboard-muted, #A0A7B4) !important;
   font-size: calc(11px * var(--dashboard-text-scale, 1)) !important;
 }
 
@@ -570,6 +670,20 @@
     calc(32px * var(--dashboard-interface-scale, 1));
 
   border-bottom: 1px solid #2B323D;
+
+  cursor: pointer;
+  transition: background-color 180ms ease;
+}
+
+.beacon-panel__satellite-heading:hover {
+  background-color: rgba(255, 255, 255, 0.045);
+}
+
+.beacon-panel__satellite-heading:focus-visible {
+  outline: 2px solid var(--dashboard-focus-color, #F2CD58);
+  outline-offset: -2px;
+  z-index: 1;
+  position: relative;
 }
 
 .beacon-panel__satellite-icon {
@@ -633,7 +747,7 @@
 }
 
 .beacon-panel__list-container::-webkit-scrollbar-thumb:hover {
-  background: #F2CD58;
+  background: var(--dashboard-accent, #F2CD58);
 }
 
 /* =========================================
@@ -668,7 +782,7 @@
     calc(20px * var(--dashboard-interface-scale, 1))
     calc(16px * var(--dashboard-interface-scale, 1));
 
-  color: #A0A7B4 !important;
+  color: var(--dashboard-muted, #A0A7B4) !important;
   font-size: calc(13px * var(--dashboard-text-scale, 1)) !important;
 }
 
@@ -746,7 +860,7 @@
 
 .beacon-panel__heading--selected {
   background-color: rgba(242, 205, 88, 0.1);
-  border-left: 3px solid #F2CD58;
+  border-left: 3px solid var(--dashboard-accent, #F2CD58);
 }
 
 .beacon-panel__selection-indicator {
@@ -754,7 +868,7 @@
   height: 8px;
   min-width: 8px;
   border-radius: 50%;
-  background-color: #F2CD58;
+  background-color: var(--dashboard-accent, #F2CD58);
   box-shadow: 0 0 7px rgba(242, 205, 88, 0.55);
   margin-right: 8px;
 }
@@ -792,6 +906,7 @@
   }
 
   /* Keep collapse button beside the heading. */
+
   .beacon-panel:not(.beacon-panel--collapsed) .beacon-panel__toggle {
     position: absolute;
     top: 12px;

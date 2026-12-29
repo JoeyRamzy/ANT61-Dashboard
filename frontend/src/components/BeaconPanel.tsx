@@ -176,6 +176,9 @@ function BeaconPanel({
     0
   );
 
+  // Check whether there are any unseen incoming messages.
+  const hasUnseenNotifications = unseenMessageCount > 0;
+
   // Apply the unseen-message filter after the existing Team/Satellite filters.
   const visibleBeacons = showOnlyUnseen
     ? filteredBeacons.filter(
@@ -193,6 +196,15 @@ function BeaconPanel({
       setCollapsed(false);
     }
   }, [isBeaconSelected]);
+
+  // Automatically disable the unseen-only filter when no unseen
+  // notifications remain. This prevents the Beacon list from
+  // remaining filtered after all notifications have been seen.
+  useEffect(() => {
+    if (!hasUnseenNotifications) {
+      setShowOnlyUnseen(false);
+    }
+  }, [hasUnseenNotifications]);
 
   // ==========================================================
   // FILTER DATA
@@ -294,6 +306,13 @@ function BeaconPanel({
   // Handle Satellite filter changes.
   const handleSatelliteChange = (event: SelectChangeEvent<string>) => {
     onSatelliteFilterChange(event.target.value);
+  };
+
+  // Handle the unseen notification filter.
+  const handleUnseenFilterChange = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    setShowOnlyUnseen(!event.target.checked);
   };
 
   // ==========================================================
@@ -748,38 +767,37 @@ function BeaconPanel({
             BEACON DIRECTORY
           </Typography>
 
-          {/* Seen / Unseen controls */}
-          <Box className="beacon-panel__directory-actions">
+          {/* Notification controls - only shown when unseen messages exist */}
+          {hasUnseenNotifications && (
+            <Box className="beacon-panel__directory-actions">
 
-            {/* Mark all unseen messages as seen */}
-            <button
-              type="button"
-              className="beacon-panel__mark-all-seen"
-              onClick={onMarkAllSeen}
-              disabled={unseenMessageCount === 0}
-              title="Mark every unseen incoming message across all Beacons as seen"
-            >
-              MARK ALL SEEN
-              <span>{unseenMessageCount}</span>
-            </button>
+              {/* Mark all unseen messages as seen */}
+              <button
+                type="button"
+                className="beacon-panel__mark-all-seen"
+                onClick={onMarkAllSeen}
+                title="Mark every unseen incoming message across all Beacons as seen"
+              >
+                MARK ALL SEEN
+                <span>{unseenMessageCount}</span>
+              </button>
 
-            {/* Show all Beacons or only Beacons with unseen messages */}
-            <label className="beacon-panel__see-all-toggle">
-              <span>SEE ALL NOTIF</span>
+              {/* Show all Beacons or only Beacons with unseen messages */}
+              <label className="beacon-panel__see-all-toggle">
+                <span>SEE ALL NOTIF</span>
 
-              <input
-                type="checkbox"
-                checked={!showOnlyUnseen}
-                onChange={(event) =>
-                  setShowOnlyUnseen(!event.target.checked)
-                }
-                aria-label="Show all Beacons"
-              />
+                <input
+                  type="checkbox"
+                  checked={!showOnlyUnseen}
+                  onChange={handleUnseenFilterChange}
+                  aria-label="Show all Beacons"
+                />
 
-              <span className="beacon-panel__see-all-slider" />
-            </label>
+                <span className="beacon-panel__see-all-slider" />
+              </label>
 
-          </Box>
+            </Box>
+          )}
         </Box>
 
         {/* SCROLLABLE HIERARCHY */}

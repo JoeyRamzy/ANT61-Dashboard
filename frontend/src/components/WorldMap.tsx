@@ -1,4 +1,26 @@
 
+/**
+ * WorldMap.tsx
+ *
+ * Purpose:
+ * Displays the interactive world map used to locate and select Beacons.
+ *
+ * Responsibilities:
+ * - Render Beacon locations using custom Leaflet markers.
+ * - Display Beacon names and unseen-message notification badges.
+ * - Support repeated world copies across the map.
+ * - Highlight selected and hovered Beacons.
+ * - Focus the map on a selected Beacon.
+ * - Provide keyboard controls for map movement and zooming.
+ * - Adjust the minimum zoom when the map container is resized.
+ * - Clear the selected Beacon when the map background is clicked.
+ *
+ * Notes:
+ * - Beacon locations are provided by Dashboard.tsx.
+ * - Marker styling is managed by WorldMap.css.
+ * - Map icon sizing uses the shared dashboard CSS variables.
+ */
+
 import { useEffect, useRef, useState } from 'react';
 
 import {
@@ -17,15 +39,25 @@ import type { Beacon } from '../api/telemetry';
 
 import './WorldMap.css';
 
+// =========================================
+// CONSTANTS
+// =========================================
+
 const YELLOW = 'rgb(242, 205, 88)';
+
 const MAP_LAYOUT_TRANSITION_MS = 650;
 const MAX_MAP_ZOOM = 5;
 const TILE_SIZE = 256;
 
 const MOVEMENT_SPEED = 350;
 const SHIFT_SPEED_MULTIPLIER = 2.5;
+
 const ZOOM_STEP = 0.5;
 const ZOOM_DURATION = 0.35;
+
+// =========================================
+// TYPES
+// =========================================
 
 interface WorldMapProps {
   beacons: Beacon[];
@@ -38,14 +70,15 @@ interface WorldMapProps {
   onClearSelection: () => void;
 }
 
-/**
- * Calculates the minimum zoom required to keep
- * the world at least as large as the visible map area.
- */
+// =========================================
+// MAP ZOOM
+// =========================================
+
+// Calculates the minimum zoom required to keep the world at least as large as the visible map area.
 function calculateMinimumZoom(
   mapWidth: number,
   mapHeight: number
-) {
+): number {
   const requiredDimension = Math.max(
     mapWidth,
     mapHeight
@@ -61,18 +94,16 @@ function calculateMinimumZoom(
   );
 }
 
-/**
- * Dynamically adjusts the minimum map zoom
- * whenever the map container changes dimensions.
- */
+// Dynamically adjusts the minimum map zoom whenever the map container changes dimensions.
 function ResponsiveMapZoom() {
   const map = useMap();
 
   const previousMinimumZoom = useRef<number | null>(null);
 
   useEffect(() => {
-    let resizeTimeout: ReturnType<typeof setTimeout>;
+    let resizeTimeout: ReturnType<typeof setTimeout> | undefined;
 
+    // Updates the map size and recalculates its minimum zoom.
     const updateMinimumZoom = () => {
       map.invalidateSize({ pan: false });
 
@@ -108,8 +139,11 @@ function ResponsiveMapZoom() {
       previousMinimumZoom.current = minimumZoom;
     };
 
+    // Debounces resize events to avoid repeatedly recalculating the map dimensions.
     const handleResize = () => {
-      clearTimeout(resizeTimeout);
+      if (resizeTimeout !== undefined) {
+        clearTimeout(resizeTimeout);
+      }
 
       resizeTimeout = setTimeout(
         updateMinimumZoom,
@@ -128,22 +162,27 @@ function ResponsiveMapZoom() {
     window.addEventListener('resize', handleResize);
 
     return () => {
-      clearTimeout(resizeTimeout);
+      if (resizeTimeout !== undefined) {
+        clearTimeout(resizeTimeout);
+      }
+
       resizeObserver.disconnect();
-      window.removeEventListener('resize', handleResize);
+
+      window.removeEventListener(
+        'resize',
+        handleResize
+      );
     };
   }, [map]);
 
   return null;
 }
 
-/**
- * Centres the selected Beacon after the map layout
- * has finished transitioning.
- *
- * Uses the nearest repeated world copy to avoid
- * unnecessary jumps across the map.
- */
+// =========================================
+// SELECTED BEACON FOCUS
+// =========================================
+
+// Centres the map on the selected Beacon after the dashboard layout transition has finished.
 function SelectedBeaconFocus({
   beacons,
   selectedBeaconUid,
@@ -169,16 +208,22 @@ function SelectedBeaconFocus({
     if (
       !selectedBeaconUid ||
       latitude === null ||
-      longitude === null
+      longitude === null ||
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude) ||
+      latitude < -90 ||
+      latitude > 90
     ) {
       return;
     }
 
+    // Delays map focusing until the surrounding dashboard panels have finished transitioning.
     const focusTimeout = setTimeout(() => {
       map.invalidateSize({ pan: false });
 
       const currentLongitude = map.getCenter().lng;
 
+      // Uses the nearest repeated world copy to avoid unnecessary jumps across the map.
       const nearestLongitude =
         longitude +
         360 *
@@ -210,21 +255,11 @@ function SelectedBeaconFocus({
   return null;
 }
 
-/**
- * Keyboard navigation.
- *
- * A / Left Arrow  = Move map left
- * D / Right Arrow = Move map right
- * W / Up Arrow    = Move map up
- * S / Down Arrow  = Move map down
- *
- * Combine keys for diagonal movement.
- *
- * Q = Smooth zoom in
- * E = Smooth zoom out
- *
- * Hold Shift to move faster.
- */
+// =========================================
+// KEYBOARD MAP CONTROLS
+// =========================================
+
+// Provides keyboard movement and zoom controls for the map.
 function KeyboardMapControls() {
   const map = useMap();
 
@@ -245,6 +280,7 @@ function KeyboardMapControls() {
       'ArrowRight',
     ]);
 
+    // Prevents map shortcuts from interfering with typing or interactive controls.
     const isTyping = (target: EventTarget | null) => {
       return (
         target instanceof HTMLElement &&
@@ -257,6 +293,24 @@ function KeyboardMapControls() {
       );
     };
 
+    // Checks whether at least one movement key is currently held.
+    const hasMovementKeyPressed = () => {
+      return Array.from(pressedKeys).some(
+        (code) => movementCodes.has(code)
+      );
+    };
+
+    // Stops the movement animation when no movement keys remain pressed.
+    const stopMovement = () => {
+      if (animationFrame !== null) {
+        cancelAnimationFrame(animationFrame);
+        animationFrame = null;
+      }
+
+      previousFrameTime = 0;
+    };
+
+    // Moves the map continuously while movement keys are held.
     const animateMovement = (time: number) => {
       if (previousFrameTime === 0) {
         previousFrameTime = time;
@@ -319,7 +373,8 @@ function KeyboardMapControls() {
         );
       }
 
-      if (pressedKeys.size > 0) {
+      // Continue the animation only while a movement key is held.
+      if (hasMovementKeyPressed()) {
         animationFrame = requestAnimationFrame(
           animateMovement
         );
@@ -329,6 +384,7 @@ function KeyboardMapControls() {
       }
     };
 
+    // Starts the movement animation if it is not already running.
     const startMovement = () => {
       if (animationFrame !== null) return;
 
@@ -339,6 +395,7 @@ function KeyboardMapControls() {
       );
     };
 
+    // Handles keyboard movement, speed modifiers and zoom shortcuts.
     const handleKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event.target)) return;
 
@@ -394,19 +451,19 @@ function KeyboardMapControls() {
       }
     };
 
+    // Releases held keys and stops movement when no movement keys remain pressed.
     const handleKeyUp = (event: KeyboardEvent) => {
       pressedKeys.delete(event.code);
+
+      if (!hasMovementKeyPressed()) {
+        stopMovement();
+      }
     };
 
+    // Clears held keys if the browser window loses focus.
     const handleWindowBlur = () => {
       pressedKeys.clear();
-
-      if (animationFrame !== null) {
-        cancelAnimationFrame(animationFrame);
-        animationFrame = null;
-      }
-
-      previousFrameTime = 0;
+      stopMovement();
     };
 
     window.addEventListener('keydown', handleKeyDown);
@@ -418,22 +475,19 @@ function KeyboardMapControls() {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleWindowBlur);
 
-      if (animationFrame !== null) {
-        cancelAnimationFrame(animationFrame);
-      }
-
       pressedKeys.clear();
+      stopMovement();
     };
   }, [map]);
 
   return null;
 }
 
-/**
- * Detects clicks on the map background.
- *
- * Clicking an empty area clears the selected Beacon.
- */
+// =========================================
+// MAP BACKGROUND INTERACTION
+// =========================================
+
+// Clears the selected Beacon when the user clicks an empty area of the map.
 function MapBackgroundClick({
   onClearSelection,
 }: {
@@ -460,21 +514,22 @@ function MapBackgroundClick({
   return null;
 }
 
-/**
- * Creates the custom Beacon marker.
- *
- * Satellite icon size is controlled by the shared
- * --dashboard-map-satellite-icon-size CSS variable.
- *
- * Displays a red badge when the Beacon has
- * unseen incoming messages.
- */
+// =========================================
+// BEACON MARKER ICON
+// =========================================
+
+// Creates the custom Beacon marker with its name, hover state and unseen-message badge.
 function createBeaconIcon(
   beaconName: string,
   isHovered: boolean,
   isDimmed: boolean,
   unseenCount: number
 ) {
+  const accessibleLabel =
+    unseenCount > 0
+      ? `${beaconName}, ${unseenCount} unseen messages`
+      : beaconName;
+
   const iconHTML = renderToString(
     <div
       className={[
@@ -484,6 +539,8 @@ function createBeaconIcon(
       ]
         .filter(Boolean)
         .join(' ')}
+      role="img"
+      aria-label={accessibleLabel}
     >
       <SatelliteAltIcon
         className="beacon-icon"
@@ -501,7 +558,7 @@ function createBeaconIcon(
       {unseenCount > 0 && (
         <span
           className="beacon-notification-badge"
-          aria-label={`${unseenCount} unseen messages`}
+          aria-hidden="true"
         >
           {unseenCount > 99 ? '99+' : unseenCount}
         </span>
@@ -517,13 +574,14 @@ function createBeaconIcon(
   });
 }
 
-/**
- * Calculates which repeated world copies should
- * have Beacon markers rendered around the map centre.
- */
+// =========================================
+// REPEATED WORLD COPIES
+// =========================================
+
+// Calculates which repeated world copies should have Beacon markers rendered around the map centre.
 function getWorldCopyOffsets(
   map: ReturnType<typeof useMap>
-) {
+): number[] {
   const centerLongitude = map.getCenter().lng;
 
   const worldWidth =
@@ -551,12 +609,11 @@ function getWorldCopyOffsets(
   return offsets;
 }
 
-/**
- * Renders Beacon markers on repeated world copies.
- *
- * The same Beacon is displayed at longitude offsets
- * of -360, +360, and further multiples as needed.
- */
+// =========================================
+// BEACON MARKERS
+// =========================================
+
+// Renders Beacon markers on repeated world copies so they remain visible when wrapping around the map.
 function WorldMapMarkers({
   beacons,
   activeBeaconUid,
@@ -575,6 +632,7 @@ function WorldMapMarkers({
   const [worldCopyOffsets, setWorldCopyOffsets] =
     useState<number[]>([0]);
 
+  // Updates the repeated world copies when the map moves, zooms or resizes.
   const updateWorldCopies = () => {
     const nextOffsets = getWorldCopyOffsets(map);
 
@@ -616,7 +674,9 @@ function WorldMapMarkers({
 
         if (
           !Number.isFinite(latitude) ||
-          !Number.isFinite(longitude)
+          !Number.isFinite(longitude) ||
+          latitude < -90 ||
+          latitude > 90
         ) {
           return null;
         }
@@ -673,9 +733,11 @@ function WorldMapMarkers({
   );
 }
 
-/**
- * Main World Map component.
- */
+// =========================================
+// MAIN WORLD MAP
+// =========================================
+
+// Displays the interactive world map and connects its controls to the dashboard.
 function WorldMap({
   beacons,
   selectedBeaconUid,

@@ -151,8 +151,8 @@
 
 .settings-scroll-track {
   position: relative;
+  flex: 1;
   width: 100%;
-  height: 100%;
   min-height: 240px;
   pointer-events: auto;
   touch-action: none;
@@ -162,19 +162,20 @@
 .settings-scroll-track-line,
 .settings-scroll-track-progress {
   position: absolute;
-  top: 0;
   left: 15px;
   width: 2px;
   border-radius: 4px;
 }
 
 .settings-scroll-track-line {
-  height: 100%;
+  top: 4%;
+  height: 92%;
   background: var(--settings-border);
 }
 
 .settings-scroll-track-progress {
   z-index: 1;
+  top: 4%;
   height: 0;
   background: var(--settings-accent);
   transition: height 100ms linear;
@@ -188,7 +189,7 @@
 .settings-scroll-node {
   position: absolute;
   z-index: 2;
-  left: 0;
+  left: 10px;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -235,7 +236,9 @@
   letter-spacing: 1px;
   white-space: nowrap;
   opacity: 0.7;
-  transition: color var(--settings-transition), opacity var(--settings-transition);
+  transition:
+    color var(--settings-transition),
+    opacity var(--settings-transition);
 }
 
 .settings-scroll-node.is-active .settings-scroll-label,
@@ -252,14 +255,6 @@
 
 .settings-scroll-node.is-active .settings-scroll-number {
   color: var(--settings-accent);
-}
-
-.settings-scroll-hint {
-  margin-top: 15px;
-  color: var(--settings-muted-dark);
-  font-size: 8px;
-  font-weight: 700;
-  letter-spacing: 2px;
 }
 
 /* =========================================
@@ -1292,7 +1287,13 @@ html[data-dashboard-colour-blind-friendly='true']
 ========================================= */
 
 .settings-shell {
-  font-size: calc(14px * var(--dashboard-text-scale, 1));
+  position: relative;
+  width: 100%;
+  min-height: calc(100vh - var(--settings-navbar-height));
+  padding: 42px 48px 70px 145px;
+  background: var(--settings-bg);
+  color: var(--settings-text);
+  overflow: clip;
 }
 
 .settings-header-rule {
@@ -1312,10 +1313,6 @@ html[data-dashboard-colour-blind-friendly='true']
 }
 
 .settings-scroll-number {
-  font-size: calc(8px * var(--dashboard-text-scale, 1));
-}
-
-.settings-scroll-hint {
   font-size: calc(8px * var(--dashboard-text-scale, 1));
 }
 
@@ -1538,7 +1535,7 @@ html[data-dashboard-reduce-animations='true'] .settings-shell *::after {
 @media (max-width: 1200px) {
   .settings-shell {
     padding-right: 35px;
-    padding-left: 100px;
+    padding-left: 135px;
   }
 
   .settings-scroll-rail {

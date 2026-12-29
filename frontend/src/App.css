@@ -1,86 +1,97 @@
 
+/*
+ * Application Styles
+ *
+ * Defines the main application shell and customises Leaflet map
+ * elements to match the ANT61 Beacon Mission Control theme.
+ * Includes map controls, attribution, popups and high-contrast styling.
+ */
+
 /* =========================================
-   ANT61 MISSION CONTROL
    APPLICATION SHELL
 ========================================= */
 
-.app-shell {
+.app {
   min-height: 100vh;
   width: 100%;
 
-  background-color: #111318;
-  color: #f1f3f5;
+  background-color: var(--dashboard-bg, #111318);
+  color: var(--dashboard-text, #f1f3f5);
 }
 
 /* =========================================
    LEAFLET MAP
+   Applies the dashboard theme to the map container.
 ========================================= */
 
 .leaflet-container {
   width: 100%;
   height: 100%;
 
-  background-color: #191d24;
-  color: #f1f3f5;
+  background-color: var(--dashboard-panel, #191d24);
+  color: var(--dashboard-text, #f1f3f5);
 
   font-family: inherit;
 }
 
 /* =========================================
    MAP ZOOM CONTROLS
+   Styles the Leaflet zoom buttons and their interactions.
 ========================================= */
 
 .leaflet-control-zoom,
 .leaflet-bar {
-  border: 1px solid #303741 !important;
+  border: 1px solid var(--dashboard-border, #303741) !important;
   border-radius: 8px !important;
   overflow: hidden;
 }
 
 .leaflet-control-zoom a,
 .leaflet-bar a {
-  background-color: #191d24 !important;
-  color: #f1f3f5 !important;
-  border-color: #303741 !important;
+  background-color: var(--dashboard-panel, #191d24) !important;
+  color: var(--dashboard-text, #f1f3f5) !important;
+  border-color: var(--dashboard-border, #303741) !important;
 }
 
 .leaflet-control-zoom a:hover,
 .leaflet-bar a:hover {
-  background-color: #252c36 !important;
-  color: #f2cd58 !important;
+  background-color: var(--dashboard-panel-light, #202630) !important;
+  color: var(--dashboard-accent, #f2cd58) !important;
 }
 
 .leaflet-control-zoom a:focus-visible,
 .leaflet-bar a:focus-visible {
-  outline: 2px solid #f2cd58;
+  outline: 2px solid var(--dashboard-focus-color, #f2cd58);
   outline-offset: -2px;
 }
 
 /* =========================================
    MAP ATTRIBUTION
+   Styles the copyright and map provider information.
 ========================================= */
 
 .leaflet-control-attribution {
   background: rgba(17, 19, 24, 0.88) !important;
-  color: #9ba3ad !important;
+  color: var(--dashboard-muted, #9ba3ad) !important;
 }
 
 .leaflet-control-attribution a {
-  color: #f2cd58 !important;
+  color: var(--dashboard-accent, #f2cd58) !important;
 }
 
 /* =========================================
    MAP POPUPS
+   Applies the dashboard theme to Leaflet popup windows.
 ========================================= */
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background-color: #191d24;
-  color: #f1f3f5;
+  background-color: var(--dashboard-panel, #191d24);
+  color: var(--dashboard-text, #f1f3f5);
 }
 
 .leaflet-popup-content-wrapper {
-  border: 1px solid #303741;
+  border: 1px solid var(--dashboard-border, #303741);
   border-radius: 8px;
 }
 
@@ -89,15 +100,16 @@
 }
 
 .leaflet-popup-close-button {
-  color: #9ba3ad !important;
+  color: var(--dashboard-muted, #9ba3ad) !important;
 }
 
 .leaflet-popup-close-button:hover {
-  color: #f2cd58 !important;
+  color: var(--dashboard-accent, #f2cd58) !important;
 }
 
 /* =========================================
    HIGH CONTRAST
+   Improves map readability when high-contrast mode is enabled.
 ========================================= */
 
 html[data-dashboard-high-contrast='true'] .leaflet-container {
@@ -126,19 +138,4 @@ html[data-dashboard-high-contrast='true'] .leaflet-popup-content-wrapper {
 html[data-dashboard-high-contrast='true'] .leaflet-popup-content-wrapper,
 html[data-dashboard-high-contrast='true'] .leaflet-popup-tip {
   color: #ffffff;
-}
-
-/* =========================================
-   REDUCED MOTION
-========================================= */
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
 }

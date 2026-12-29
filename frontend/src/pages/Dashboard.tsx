@@ -1,5 +1,16 @@
 
+/*
+ * Dashboard
+ *
+ * Main dashboard page for Beacon Mission Control.
+ *
+ * Coordinates Beacon selection, live telemetry, message subscriptions,
+ * notification tracking, panel resizing, and communication between
+ * the dashboard's individual components.
+ */
+
 import { useEffect, useMemo, useRef, useState } from 'react';
+
 import type {
   CSSProperties,
   PointerEvent as ReactPointerEvent,
@@ -10,7 +21,10 @@ import BeaconPanel from '../components/BeaconPanel';
 import TelemetryPanel from '../components/TelemetryPanel';
 import MessageOperationPanel from '../components/MessageOperationPanel';
 import NotificationContainer from '../components/NotificationContainer';
-import type { NotificationItem } from '../components/NotificationContainer';
+
+import type {
+  NotificationItem,
+} from '../components/NotificationContainer';
 
 import { useDashboardSettings } from '../Context/DashboardSettingsContext';
 
@@ -24,6 +38,12 @@ import {
 
 import './Dashboard.css';
 
+// =========================================
+// CONSTANTS
+// Defines shared filter values, WebSocket
+// endpoints, and notification storage keys.
+// =========================================
+
 const ALL_FILTER = 'all';
 const UNASSIGNED_FILTER = '__unassigned__';
 
@@ -31,6 +51,12 @@ const TELEMETRY_WS_URL = 'ws://localhost:3001/ws/telemetry';
 const MESSAGES_WS_URL = 'ws://localhost:3001/ws/messages';
 
 const NOTIFICATION_STORAGE_KEY = 'ant61-notification-state-v1';
+
+// =========================================
+// WEBSOCKET MESSAGE TYPES
+// Defines the expected structures received
+// from the backend WebSocket connections.
+// =========================================
 
 interface TelemetrySocketMessage {
   type: 'subscribed' | 'telemetry' | 'error';
@@ -46,6 +72,12 @@ interface MessagesSocketMessage {
   message?: string;
 }
 
+// =========================================
+// NOTIFICATION TYPES
+// Defines the notification state persisted
+// between dashboard sessions.
+// =========================================
+
 interface PersistedNotificationState {
   knownMessageIds: Record<string, string[]>;
   unseenMessageIds: Record<string, string[]>;
@@ -56,21 +88,28 @@ interface OpenMessageRequest {
   requestId: number;
 }
 
+// =========================================
+// PANEL RESIZING TYPES
+// Defines the state required to resize the
+// dashboard's three main panels.
+// =========================================
+
 interface PanelDrag {
   panel: 'A' | 'B' | 'C';
   startPosition: number;
   startSize: number;
 }
 
-/**
- * Merge messages using their stable UID.
- *
- * Existing messages are retained, while newer incoming messages
- * are added or replace their existing version.
- */
+// =========================================
+// MESSAGE CACHE HELPERS
+// =========================================
+
+// Merges incoming messages with cached messages using their stable UID.
+// Existing messages are updated while messages not present in the
+// incoming data are retained.
 function mergeCachedMessages(
   previousMessages: Message[],
-  incomingMessages: Message[]
+  incomingMessages: Message[],
 ): Message[] {
   const messagesByUid = new Map<string, Message>();
 
@@ -89,37 +128,106 @@ function mergeCachedMessages(
 
   return Array.from(messagesByUid.values()).sort(
     (a, b) =>
-      Date.parse(b.created_at) - Date.parse(a.created_at)
+      Date.parse(b.created_at) - Date.parse(a.created_at),
   );
 }
 
-function loadNotificationState(): PersistedNotificationState {
-  const defaultState: PersistedNotificationState = {
+// =========================================
+// NOTIFICATION STORAGE HELPERS
+// =========================================
+
+// Creates a fresh empty notification state.
+function createDefaultNotificationState(): PersistedNotificationState {
+  return {
     knownMessageIds: {},
     unseenMessageIds: {},
   };
+}
 
+// Checks whether a value is a non-null object and not an array.
+function isNotificationStateObject(
+  value: unknown,
+): value is Record<string, unknown> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+}
+
+// Validates and deduplicates a stored collection of message IDs.
+function validateStoredMessageIds(
+  value: unknown,
+): Record<string, string[]> {
+  if (!isNotificationStateObject(value)) {
+    return {};
+  }
+
+  const validatedIds: Record<string, string[]> = {};
+
+  Object.entries(value).forEach(([beaconUid, messageIds]) => {
+    if (
+      beaconUid.trim().length === 0 ||
+      !Array.isArray(messageIds)
+    ) {
+      return;
+    }
+
+    validatedIds[beaconUid] = Array.from(
+      new Set(
+        messageIds.filter(
+          (messageUid): messageUid is string =>
+            typeof messageUid === 'string' &&
+            messageUid.trim().length > 0,
+        ),
+      ),
+    );
+  });
+
+  return validatedIds;
+}
+
+// Loads persisted notification tracking state from localStorage.
+// Invalid or unavailable data falls back to an empty notification state.
+function loadNotificationState(): PersistedNotificationState {
   try {
-    const stored = localStorage.getItem(NOTIFICATION_STORAGE_KEY);
+    const stored = localStorage.getItem(
+      NOTIFICATION_STORAGE_KEY,
+    );
 
-    if (!stored) return defaultState;
+    if (!stored) {
+      return createDefaultNotificationState();
+    }
 
-    const parsed = JSON.parse(stored) as Partial<
-      PersistedNotificationState
-    >;
+    const parsed: unknown = JSON.parse(stored);
+
+    if (!isNotificationStateObject(parsed)) {
+      return createDefaultNotificationState();
+    }
 
     return {
-      knownMessageIds: parsed.knownMessageIds ?? {},
-      unseenMessageIds: parsed.unseenMessageIds ?? {},
+      knownMessageIds: validateStoredMessageIds(
+        parsed.knownMessageIds,
+      ),
+
+      unseenMessageIds: validateStoredMessageIds(
+        parsed.unseenMessageIds,
+      ),
     };
   } catch (error) {
-    console.error('Unable to load notification state:', error);
-    return defaultState;
+    console.error(
+      'Unable to load notification state:',
+      error,
+    );
+
+    return createDefaultNotificationState();
   }
 }
 
 // =========================================
 // STUDIO LAYOUT SETTINGS
+// Defines the default dimensions and minimum
+// or maximum sizes of the dashboard panels.
 // =========================================
 
 const DEFAULT_MAP_HEIGHT = 33.33;
@@ -138,9 +246,17 @@ const MIN_BEACON_WIDTH = 22;
 const MAX_BEACON_WIDTH = 40;
 const MIN_TELEMETRY_WIDTH = 25;
 
+// =========================================
+// DASHBOARD COMPONENT
+// Coordinates the dashboard's shared state,
+// subscriptions, interactions, and layout.
+// =========================================
+
 function Dashboard() {
   // =========================================
   // DASHBOARD SETTINGS INTEGRATION
+  // Retrieves shared settings and notification
+  // preferences from DashboardSettingsContext.
   // =========================================
 
   const { settings, saveSettings } = useDashboardSettings();
@@ -148,18 +264,22 @@ function Dashboard() {
   const notificationEnabledByBeacon =
     settings.notifications.enabledByBeacon;
 
-  /*
-   * Keep the latest preferences available to WebSocket callbacks.
-   * This avoids reconnecting the WebSocket when preferences change.
-   */
+  // Keeps the latest notification preferences available to
+  // WebSocket callbacks without reconnecting the subscription.
   const notificationEnabledByBeaconRef = useRef(
-    notificationEnabledByBeacon
+    notificationEnabledByBeacon,
   );
 
   useEffect(() => {
     notificationEnabledByBeaconRef.current =
       notificationEnabledByBeacon;
   }, [notificationEnabledByBeacon]);
+
+  // =========================================
+  // BEACON STATE
+  // Stores Beacon information, telemetry,
+  // selection, hover, and filtering state.
+  // =========================================
 
   const [beacons, setBeacons] = useState<Beacon[]>([]);
 
@@ -170,11 +290,8 @@ function Dashboard() {
   const [selectedBeaconUid, setSelectedBeaconUid] =
     useState<string | null>(null);
 
+  // Provides the latest selected Beacon UID to asynchronous callbacks.
   const selectedBeaconUidRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    selectedBeaconUidRef.current = selectedBeaconUid;
-  }, [selectedBeaconUid]);
 
   const [hoveredBeaconUid, setHoveredBeaconUid] =
     useState<string | null>(null);
@@ -192,6 +309,8 @@ function Dashboard() {
 
   // =========================================
   // MESSAGE CACHE
+  // Stores messages received from REST requests
+  // and live message subscriptions.
   // =========================================
 
   const [messagesByBeacon, setMessagesByBeacon] = useState<
@@ -200,10 +319,12 @@ function Dashboard() {
 
   // =========================================
   // NOTIFICATION STATE
+  // Tracks known messages, unseen messages,
+  // floating notifications, and message requests.
   // =========================================
 
   const [initialNotificationState] = useState(
-    loadNotificationState
+    loadNotificationState,
   );
 
   const [knownMessageIds, setKnownMessageIds] = useState<
@@ -214,6 +335,7 @@ function Dashboard() {
     Record<string, string[]>
   >(initialNotificationState.unseenMessageIds);
 
+  // Provides synchronous access to the latest known message IDs.
   const knownMessageIdsRef = useRef(knownMessageIds);
 
   const [notifications, setNotifications] = useState<
@@ -229,11 +351,12 @@ function Dashboard() {
     knownMessageIdsRef.current = knownMessageIds;
   }, [knownMessageIds]);
 
-  /*
-   * Message history and seen/unseen state remain in their
-   * existing storage. Notification preferences are now stored
-   * separately through DashboardSettingsContext.
-   */
+  // =========================================
+  // PERSIST NOTIFICATION STATE
+  // Saves known and unseen message IDs while
+  // keeping notification preferences separate.
+  // =========================================
+
   useEffect(() => {
     const stateToSave: PersistedNotificationState = {
       knownMessageIds,
@@ -243,27 +366,32 @@ function Dashboard() {
     try {
       localStorage.setItem(
         NOTIFICATION_STORAGE_KEY,
-        JSON.stringify(stateToSave)
+        JSON.stringify(stateToSave),
       );
     } catch (error) {
-      console.error('Unable to save notification state:', error);
+      console.error(
+        'Unable to save notification state:',
+        error,
+      );
     }
   }, [knownMessageIds, unseenMessageIds]);
 
   // =========================================
   // STUDIO PANEL STATE
+  // Stores panel dimensions, collapsed states,
+  // and the currently active resize operation.
   // =========================================
 
   const [mapHeight, setMapHeight] = useState(
-    DEFAULT_MAP_HEIGHT
+    DEFAULT_MAP_HEIGHT,
   );
 
   const [missionWidth, setMissionWidth] = useState(
-    DEFAULT_MISSION_WIDTH
+    DEFAULT_MISSION_WIDTH,
   );
 
   const [beaconWidth, setBeaconWidth] = useState(
-    DEFAULT_BEACON_WIDTH
+    DEFAULT_BEACON_WIDTH,
   );
 
   const [panelACollapsed, setPanelACollapsed] =
@@ -277,38 +405,63 @@ function Dashboard() {
 
   // =========================================
   // FETCH INITIAL BEACON LOCATIONS
+  // Retrieves the initial Beacon list from
+  // the backend when the Dashboard mounts.
   // =========================================
 
   useEffect(() => {
+    let cancelled = false;
+
     async function fetchBeacons() {
       try {
         const data = await getBeaconLocations();
 
+        if (cancelled) return;
+
         setBeacons(data);
         setError(null);
       } catch (err) {
-        console.error('Error fetching Beacon locations:', err);
+        if (cancelled) return;
+
+        console.error(
+          'Error fetching Beacon locations:',
+          err,
+        );
 
         setError(
           err instanceof Error
             ? err.message
-            : 'Unable to load Beacon locations.'
+            : 'Unable to load Beacon locations.',
         );
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+        }
       }
     }
 
     fetchBeacons();
+
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // =========================================
-  // LIVE TELEMETRY SUBSCRIPTIONS
+  // BEACON SUBSCRIPTION KEY
+  // Creates a stable dependency from the Beacon
+  // UIDs used by the telemetry and message effects.
   // =========================================
 
   const beaconUidKey = beacons
     .map((beacon) => beacon.uid)
     .join(',');
+
+  // =========================================
+  // LIVE TELEMETRY SUBSCRIPTIONS
+  // Opens a WebSocket connection for each Beacon
+  // and updates its telemetry and map location.
+  // =========================================
 
   useEffect(() => {
     if (!beaconUidKey) return;
@@ -321,28 +474,30 @@ function Dashboard() {
 
       sockets.push(socket);
 
+      // Subscribe to telemetry after the socket connects.
       socket.addEventListener('open', () => {
         console.log(
-          `Connecting to live telemetry for Beacon: ${beaconUid}`
+          `Connecting to live telemetry for Beacon: ${beaconUid}`,
         );
 
         socket.send(
           JSON.stringify({
             type: 'subscribe',
             beaconUid,
-          })
+          }),
         );
       });
 
+      // Process incoming telemetry updates.
       socket.addEventListener('message', (event) => {
         try {
           const response = JSON.parse(
-            String(event.data)
+            String(event.data),
           ) as TelemetrySocketMessage;
 
           if (response.type === 'subscribed') {
             console.log(
-              `Live telemetry subscription active: ${beaconUid}`
+              `Live telemetry subscription active: ${beaconUid}`,
             );
             return;
           }
@@ -350,7 +505,7 @@ function Dashboard() {
           if (response.type === 'error') {
             console.error(
               `Telemetry error for Beacon ${beaconUid}:`,
-              response.message
+              response.message,
             );
             return;
           }
@@ -369,6 +524,7 @@ function Dashboard() {
           const longitude =
             latestTelemetry.location_longitude;
 
+          // Keep the most recent telemetry record for this Beacon.
           setTelemetryByBeacon((currentTelemetry) => {
             const previousTelemetry =
               currentTelemetry[beaconUid];
@@ -387,6 +543,7 @@ function Dashboard() {
             };
           });
 
+          // Ignore invalid coordinates when updating map locations.
           if (
             typeof latitude !== 'number' ||
             !Number.isFinite(latitude) ||
@@ -396,6 +553,7 @@ function Dashboard() {
             return;
           }
 
+          // Update the matching Beacon with its latest location.
           setBeacons((currentBeacons) =>
             currentBeacons.map((beacon) => {
               if (beacon.uid !== beaconUid) return beacon;
@@ -423,281 +581,360 @@ function Dashboard() {
                     latestTelemetry.created_at,
                 },
               };
-            })
+            }),
           );
         } catch (err) {
           console.error(
             'Unable to process telemetry message:',
-            err
+            err,
           );
         }
       });
 
+      // Report WebSocket connection errors.
       socket.addEventListener('error', (event) => {
         console.error(
           `WebSocket error for Beacon ${beaconUid}:`,
-          event
+          event,
         );
       });
     });
 
+    // Close all telemetry connections when the subscription is removed.
     return () => {
-      sockets.forEach((socket) => socket.close());
+      sockets.forEach((socket) => {
+        if (socket.readyState !== WebSocket.CLOSED) {
+          socket.close();
+        }
+      });
     };
   }, [beaconUidKey]);
 
   // =========================================
-  // LIVE MESSAGE NOTIFICATIONS AND MESSAGE CACHE
+  // LIVE MESSAGE SUBSCRIPTIONS
+  // Opens the WebSocket before loading REST
+  // history to reduce the chance of missing
+  // messages during initialisation.
   // =========================================
 
   useEffect(() => {
     if (beacons.length === 0) return;
 
     let cancelled = false;
+    let historyLoaded = false;
+
     let messageSocket: WebSocket | null = null;
 
-    async function initialiseMessageSubscriptions() {
-      const successfullyInitialised: Beacon[] = [];
+    // Stores incoming WebSocket batches until the initial REST
+    // history has loaded and existing messages have been identified.
+    const pendingMessageBatches: Array<{
+      beacon: Beacon;
+      messages: Message[];
+    }> = [];
 
-      /*
-       * Load the REST baseline before opening the WebSocket.
-       * This prevents existing messages from generating
-       * false notifications during subscription replay.
-       */
-      for (const beacon of beacons) {
-        try {
-          const existingMessages = await getMessagesByBeacon(
+    // Resolves a Beacon using its alias from the backend subscription.
+    const findBeaconByAlias = (alias: string) =>
+      beacons.find((beacon) => beacon.alias === alias);
+
+    // Processes an incoming message batch after the initial history
+    // has been loaded and known messages have been registered.
+    const processMessageBatch = (
+      beacon: Beacon,
+      incomingMessages: Message[],
+    ) => {
+      if (cancelled) return;
+
+      // Keep all message directions available to Message Operations.
+      const beaconMessages = incomingMessages.filter(
+        (message) => message.beacon_uid === beacon.uid,
+      );
+
+      if (beaconMessages.length > 0) {
+        setMessagesByBeacon((current) => ({
+          ...current,
+          [beacon.uid]: mergeCachedMessages(
+            current[beacon.uid] ?? [],
+            beaconMessages,
+          ),
+        }));
+      }
+
+      // Only new downstream messages generate notifications.
+      incomingMessages.forEach((message) => {
+        if (message.direction !== 'downstream') return;
+
+        if (message.beacon_uid !== beacon.uid) return;
+
+        const messageUid = message.uid;
+
+        const currentKnown =
+          knownMessageIdsRef.current[beacon.uid] ?? [];
+
+        // Ignore messages that have already been processed.
+        if (currentKnown.includes(messageUid)) return;
+
+        const updatedKnown = [
+          ...currentKnown,
+          messageUid,
+        ];
+
+        // Update the ref immediately to prevent duplicate processing.
+        knownMessageIdsRef.current = {
+          ...knownMessageIdsRef.current,
+          [beacon.uid]: updatedKnown,
+        };
+
+        setKnownMessageIds((current) => ({
+          ...current,
+          [beacon.uid]: updatedKnown,
+        }));
+
+        // Track unseen state independently of floating notifications.
+        setUnseenMessageIds((current) => {
+          const currentUnseen =
+            current[beacon.uid] ?? [];
+
+          if (currentUnseen.includes(messageUid)) {
+            return current;
+          }
+
+          return {
+            ...current,
+            [beacon.uid]: [
+              ...currentUnseen,
+              messageUid,
+            ],
+          };
+        });
+
+        // Don't interrupt the operator if they are viewing this Beacon.
+        if (
+          selectedBeaconUidRef.current === beacon.uid
+        ) {
+          return;
+        }
+
+        // Notification preferences default to enabled.
+        if (
+          notificationEnabledByBeaconRef.current[
             beacon.uid
+          ] === false
+        ) {
+          return;
+        }
+
+        const notification: NotificationItem = {
+          messageUid,
+          beaconUid: beacon.uid,
+          beaconAlias: beacon.alias,
+          createdAt: message.created_at,
+        };
+
+        setNotifications((current) => {
+          if (
+            current.some(
+              (item) => item.messageUid === messageUid,
+            )
+          ) {
+            return current;
+          }
+
+          // Place the newest notification at the top.
+          return [notification, ...current];
+        });
+      });
+    };
+
+    // Processes any WebSocket messages received while REST history
+    // was still loading.
+    const processPendingMessageBatches = () => {
+      if (cancelled || !historyLoaded) return;
+
+      const batches = pendingMessageBatches.splice(0);
+
+      batches.forEach(({ beacon, messages }) => {
+        processMessageBatch(beacon, messages);
+      });
+    };
+
+    // Opens the WebSocket and subscribes to every Beacon.
+    // This happens before the REST history requests begin.
+    messageSocket = new WebSocket(MESSAGES_WS_URL);
+
+    messageSocket.addEventListener('open', () => {
+      if (cancelled || !messageSocket) return;
+
+      console.log('Connected to live Beacon messages.');
+
+      beacons.forEach((beacon) => {
+        messageSocket?.send(
+          JSON.stringify({
+            type: 'subscribe',
+            beaconAlias: beacon.alias,
+          }),
+        );
+      });
+    });
+
+    // Processes incoming message batches or temporarily buffers them.
+    messageSocket.addEventListener('message', (event) => {
+      if (cancelled) return;
+
+      try {
+        const response = JSON.parse(
+          String(event.data),
+        ) as MessagesSocketMessage;
+
+        if (response.type === 'subscribed') {
+          console.log(
+            `Message subscription active: ${response.beaconAlias}`,
           );
+          return;
+        }
 
-          if (cancelled) return;
+        if (response.type === 'error') {
+          console.error(
+            'Message subscription error:',
+            response.message,
+          );
+          return;
+        }
 
+        if (response.type !== 'messages') return;
+
+        if (!response.beaconAlias) return;
+
+        const beacon = findBeaconByAlias(
+          response.beaconAlias,
+        );
+
+        if (!beacon) {
+          console.warn(
+            'Received messages for an unknown Beacon alias:',
+            response.beaconAlias,
+          );
+          return;
+        }
+
+        const incomingMessages = response.data ?? [];
+
+        if (incomingMessages.length === 0) return;
+
+        // Buffer incoming updates until the REST baseline is ready.
+        if (!historyLoaded) {
+          pendingMessageBatches.push({
+            beacon,
+            messages: incomingMessages,
+          });
+
+          return;
+        }
+
+        processMessageBatch(beacon, incomingMessages);
+      } catch (err) {
+        console.error(
+          'Unable to process incoming message notification:',
+          err,
+        );
+      }
+    });
+
+    // Report message subscription errors.
+    messageSocket.addEventListener('error', (event) => {
+      console.error(
+        'Messages WebSocket error:',
+        event,
+      );
+    });
+
+    // Log when the message subscription disconnects.
+    messageSocket.addEventListener('close', () => {
+      console.log('Messages WebSocket disconnected.');
+    });
+
+    // Load the existing message history while the live subscription
+    // is already active. Requests run concurrently rather than
+    // waiting for each Beacon individually.
+    async function loadInitialMessageHistory() {
+      const historyResults = await Promise.all(
+        beacons.map(async (beacon) => {
+          try {
+            const existingMessages = await getMessagesByBeacon(
+              beacon.uid,
+            );
+
+            return {
+              beacon,
+              messages: existingMessages,
+            };
+          } catch (err) {
+            console.error(
+              `Unable to load existing messages for Beacon ${beacon.alias}:`,
+              err,
+            );
+
+            return {
+              beacon,
+              messages: [] as Message[],
+            };
+          }
+        }),
+      );
+
+      if (cancelled) return;
+
+      historyResults.forEach(({ beacon, messages }) => {
+        // Merge the initial history into the local message cache.
+        if (messages.length > 0) {
           setMessagesByBeacon((current) => ({
             ...current,
             [beacon.uid]: mergeCachedMessages(
               current[beacon.uid] ?? [],
-              existingMessages
+              messages,
             ),
           }));
-
-          const existingIds = existingMessages
-            .filter(
-              (message) => message.direction === 'downstream'
-            )
-            .map((message) => message.uid);
-
-          const currentKnown =
-            knownMessageIdsRef.current[beacon.uid] ?? [];
-
-          const mergedKnown = Array.from(
-            new Set([...currentKnown, ...existingIds])
-          );
-
-          knownMessageIdsRef.current = {
-            ...knownMessageIdsRef.current,
-            [beacon.uid]: mergedKnown,
-          };
-
-          setKnownMessageIds((current) => ({
-            ...current,
-            [beacon.uid]: mergedKnown,
-          }));
-
-          successfullyInitialised.push(beacon);
-        } catch (err) {
-          console.error(
-            `Unable to load existing messages for Beacon ${beacon.alias}:`,
-            err
-          );
         }
-      }
 
-      if (cancelled || successfullyInitialised.length === 0) {
-        return;
-      }
+        // Treat messages from the initial REST history as already known.
+        // They should not generate notifications just because the
+        // dashboard has been opened or refreshed.
+        const existingIds = messages
+          .filter(
+            (message) => message.direction === 'downstream',
+          )
+          .map((message) => message.uid);
 
-      messageSocket = new WebSocket(MESSAGES_WS_URL);
+        const currentKnown =
+          knownMessageIdsRef.current[beacon.uid] ?? [];
 
-      messageSocket.addEventListener('open', () => {
-        if (cancelled || !messageSocket) return;
+        const mergedKnown = Array.from(
+          new Set([...currentKnown, ...existingIds]),
+        );
 
-        console.log('Connected to live Beacon messages.');
+        knownMessageIdsRef.current = {
+          ...knownMessageIdsRef.current,
+          [beacon.uid]: mergedKnown,
+        };
 
-        successfullyInitialised.forEach((beacon) => {
-          messageSocket?.send(
-            JSON.stringify({
-              type: 'subscribe',
-              beaconAlias: beacon.alias,
-            })
-          );
-        });
+        setKnownMessageIds((current) => ({
+          ...current,
+          [beacon.uid]: mergedKnown,
+        }));
       });
 
-      messageSocket.addEventListener('message', (event) => {
-        try {
-          const response = JSON.parse(
-            String(event.data)
-          ) as MessagesSocketMessage;
+      // The initial REST history is now ready.
+      // Process any messages that arrived while it was loading.
+      historyLoaded = true;
 
-          if (response.type === 'subscribed') {
-            console.log(
-              `Message subscription active: ${response.beaconAlias}`
-            );
-            return;
-          }
-
-          if (response.type === 'error') {
-            console.error(
-              'Message subscription error:',
-              response.message
-            );
-            return;
-          }
-
-          if (response.type !== 'messages') return;
-
-          const beacon = successfullyInitialised.find(
-            (item) => item.alias === response.beaconAlias
-          );
-
-          if (!beacon) return;
-
-          const incomingMessages = response.data ?? [];
-
-          /*
-           * Cache every message, including messages that are
-           * not downstream. Message Operations can therefore
-           * use the cache whenever it mounts.
-           */
-          const beaconMessages = incomingMessages.filter(
-            (message) => message.beacon_uid === beacon.uid
-          );
-
-          if (beaconMessages.length > 0) {
-            setMessagesByBeacon((current) => ({
-              ...current,
-              [beacon.uid]: mergeCachedMessages(
-                current[beacon.uid] ?? [],
-                beaconMessages
-              ),
-            }));
-          }
-
-          /*
-           * Notification tracking is limited to new
-           * downstream messages.
-           */
-          incomingMessages.forEach((message) => {
-            if (message.direction !== 'downstream') return;
-
-            if (message.beacon_uid !== beacon.uid) return;
-
-            const messageUid = message.uid;
-
-            const currentKnown =
-              knownMessageIdsRef.current[beacon.uid] ?? [];
-
-            if (currentKnown.includes(messageUid)) return;
-
-            const updatedKnown = [
-              ...currentKnown,
-              messageUid,
-            ];
-
-            knownMessageIdsRef.current = {
-              ...knownMessageIdsRef.current,
-              [beacon.uid]: updatedKnown,
-            };
-
-            setKnownMessageIds((current) => ({
-              ...current,
-              [beacon.uid]: updatedKnown,
-            }));
-
-            /*
-             * Track unseen state independently of whether
-             * a floating notification is displayed.
-             */
-            setUnseenMessageIds((current) => {
-              const currentUnseen =
-                current[beacon.uid] ?? [];
-
-              if (currentUnseen.includes(messageUid)) {
-                return current;
-              }
-
-              return {
-                ...current,
-                [beacon.uid]: [
-                  ...currentUnseen,
-                  messageUid,
-                ],
-              };
-            });
-
-            /*
-             * Don't interrupt the operator if they are
-             * already viewing this Beacon.
-             */
-            if (
-              selectedBeaconUidRef.current === beacon.uid
-            ) {
-              return;
-            }
-
-            /*
-             * Read the latest shared notification preference.
-             * Preferences default to enabled.
-             */
-            if (
-              notificationEnabledByBeaconRef.current[
-                beacon.uid
-              ] === false
-            ) {
-              return;
-            }
-
-            const notification: NotificationItem = {
-              messageUid,
-              beaconUid: beacon.uid,
-              beaconAlias: beacon.alias,
-              createdAt: message.created_at,
-            };
-
-            setNotifications((current) => {
-              if (
-                current.some(
-                  (item) => item.messageUid === messageUid
-                )
-              ) {
-                return current;
-              }
-
-              // Newest notification appears at the top.
-              return [notification, ...current];
-            });
-          });
-        } catch (err) {
-          console.error(
-            'Unable to process incoming message notification:',
-            err
-          );
-        }
-      });
-
-      messageSocket.addEventListener('error', (event) => {
-        console.error('Messages WebSocket error:', event);
-      });
-
-      messageSocket.addEventListener('close', () => {
-        console.log('Messages WebSocket disconnected.');
-      });
+      processPendingMessageBatches();
     }
 
-    initialiseMessageSubscriptions();
+    loadInitialMessageHistory();
 
+    // Cancel pending initialisation and close the message connection.
     return () => {
       cancelled = true;
+      pendingMessageBatches.length = 0;
 
       if (
         messageSocket &&
@@ -710,34 +947,39 @@ function Dashboard() {
 
   // =========================================
   // NOTIFICATION ACTIONS
+  // Handles floating notification dismissal,
+  // notification preferences, and seen state.
   // =========================================
 
+  // Dismisses a floating notification without marking its message as seen.
   const handleDismissNotification = (
-    messageUid: string
+    messageUid: string,
   ) => {
-    // Dismissing a card does not mark its message as seen.
     setNotifications((current) =>
       current.filter(
         (notification) =>
-          notification.messageUid !== messageUid
-      )
+          notification.messageUid !== messageUid,
+      ),
     );
   };
 
+  // Clears all floating notifications without changing unseen message state.
   const handleClearAllNotifications = () => {
-    // Clear floating cards only. Unseen messages remain unseen.
     setNotifications([]);
   };
 
+  // Updates the notification preference for an individual Beacon.
   const handleNotificationEnabledChange = (
     beaconUid: string,
-    enabled: boolean
+    enabled: boolean,
   ) => {
-    /*
-     * Save the preference through the shared settings context.
-     * This makes the preference available on both Dashboard
-     * and Settings, and persists it in one place.
-     */
+    // Update the ref immediately so incoming WebSocket messages
+    // use the new preference without waiting for the next effect.
+    notificationEnabledByBeaconRef.current = {
+      ...notificationEnabledByBeaconRef.current,
+      [beaconUid]: enabled,
+    };
+
     saveSettings({
       ...settings,
       notifications: {
@@ -749,39 +991,41 @@ function Dashboard() {
       },
     });
 
+    // Remove existing floating notifications when notifications are disabled.
     if (!enabled) {
       const beaconNotifications = notifications
         .filter(
           (notification) =>
-            notification.beaconUid === beaconUid
+            notification.beaconUid === beaconUid,
         )
         .map((notification) => notification.messageUid);
 
       setNotifications((current) =>
         current.filter(
           (notification) =>
-            notification.beaconUid !== beaconUid
-        )
+            notification.beaconUid !== beaconUid,
+        ),
       );
 
       console.log(
         `Notifications disabled for Beacon ${beaconUid}.`,
-        beaconNotifications.length
+        beaconNotifications.length,
       );
     }
   };
 
+  // Marks every currently unseen incoming message across all Beacons as seen.
   const handleMarkAllMessagesSeen = () => {
-    // Mark every currently unseen incoming message across all Beacons as seen.
     setUnseenMessageIds({});
 
     // Remove floating cards for messages that have just been marked as seen.
     setNotifications([]);
   };
 
+  // Marks an individual message as seen and removes its floating notification.
   const handleMessageSeen = (
     beaconUid: string,
-    messageUid: string
+    messageUid: string,
   ) => {
     setUnseenMessageIds((current) => {
       const currentUnseen = current[beaconUid] ?? [];
@@ -789,36 +1033,36 @@ function Dashboard() {
       return {
         ...current,
         [beaconUid]: currentUnseen.filter(
-          (uid) => uid !== messageUid
+          (uid) => uid !== messageUid,
         ),
       };
     });
 
-    // Also remove its floating card if it is still displayed.
     setNotifications((current) =>
       current.filter(
         (notification) =>
-          notification.messageUid !== messageUid
-      )
+          notification.messageUid !== messageUid,
+      ),
     );
   };
 
+  // Opens the selected message from a floating notification.
   const handleOpenNotification = (
-    notification: NotificationItem
+    notification: NotificationItem,
   ) => {
-    /*
-     * Clear filters so the target Beacon cannot be hidden
-     * by the current team or satellite selection.
-     */
+    // Clear filters so the target Beacon cannot be hidden.
     setTeamFilter(ALL_FILTER);
     setSatelliteFilter(ALL_FILTER);
     setHideOtherBeacons(false);
 
-    // Select the Beacon and focus it on the map.
+    // Update the ref immediately for asynchronous callbacks.
+    selectedBeaconUidRef.current = notification.beaconUid;
+
+    // Select the Beacon and request a map focus.
     setSelectedBeaconUid(notification.beaconUid);
     setFocusRequest((current) => current + 1);
 
-    // Ask Message Operations to open the exact message.
+    // Generate a unique request ID so repeated message selections are recognised.
     openMessageRequestCounter.current += 1;
 
     setOpenMessageRequest({
@@ -826,12 +1070,14 @@ function Dashboard() {
       requestId: openMessageRequestCounter.current,
     });
 
-    // Remove the floating card, but don't mark it seen here.
+    // Remove the floating card without marking its message as seen.
     handleDismissNotification(notification.messageUid);
   };
 
   // =========================================
   // UNSEEN MESSAGE COUNTS
+  // Calculates the number of unseen messages
+  // associated with each Beacon.
   // =========================================
 
   const unseenCountsByBeacon = useMemo(() => {
@@ -840,7 +1086,7 @@ function Dashboard() {
     Object.entries(unseenMessageIds).forEach(
       ([beaconUid, messageIds]) => {
         counts[beaconUid] = messageIds.length;
-      }
+      },
     );
 
     return counts;
@@ -848,6 +1094,8 @@ function Dashboard() {
 
   // =========================================
   // BEACON FILTERING
+  // Filters Beacons according to their
+  // selected Team and Satellite.
   // =========================================
 
   const filteredBeacons = useMemo(() => {
@@ -868,13 +1116,19 @@ function Dashboard() {
     });
   }, [beacons, teamFilter, satelliteFilter]);
 
+  // =========================================
+  // MAP BEACON FILTERING
+  // Optionally displays only the selected Beacon
+  // on the map while preserving the panel filters.
+  // =========================================
+
   const mapBeacons = useMemo(() => {
     if (!hideOtherBeacons || !selectedBeaconUid) {
       return filteredBeacons;
     }
 
     return filteredBeacons.filter(
-      (beacon) => beacon.uid === selectedBeaconUid
+      (beacon) => beacon.uid === selectedBeaconUid,
     );
   }, [
     filteredBeacons,
@@ -884,14 +1138,16 @@ function Dashboard() {
 
   // =========================================
   // SELECTED BEACON DATA
+  // Retrieves the selected Beacon's current
+  // telemetry, messages, and preferences.
   // =========================================
 
   const selectedBeacon = useMemo(
     () =>
       beacons.find(
-        (beacon) => beacon.uid === selectedBeaconUid
+        (beacon) => beacon.uid === selectedBeaconUid,
       ) ?? null,
-    [beacons, selectedBeaconUid]
+    [beacons, selectedBeaconUid],
   );
 
   const selectedTelemetry = selectedBeaconUid
@@ -910,6 +1166,8 @@ function Dashboard() {
 
   // =========================================
   // RESET STUDIO WHEN LEAVING SELECTED VIEW
+  // Restores the default panel layout when
+  // the operator clears the selected Beacon.
   // =========================================
 
   useEffect(() => {
@@ -926,11 +1184,14 @@ function Dashboard() {
 
   // =========================================
   // PANEL RESIZING
+  // Handles pointer-based resizing of the map,
+  // Message Operations, and Beacon/Telemetry panels.
   // =========================================
 
+  // Records the starting position and size for a panel resize operation.
   const handlePanelDragStart = (
     panel: 'A' | 'B' | 'C',
-    event: ReactPointerEvent<HTMLDivElement>
+    event: ReactPointerEvent<HTMLDivElement>,
   ) => {
     if (!isBeaconSelected) return;
 
@@ -951,12 +1212,13 @@ function Dashboard() {
     });
   };
 
+  // Tracks pointer movement while a panel is being resized.
   useEffect(() => {
     if (!panelDrag) return;
 
     const handlePointerMove = (event: PointerEvent) => {
       const dashboard = document.querySelector(
-        '.dashboard'
+        '.dashboard',
       );
 
       if (!dashboard) return;
@@ -965,6 +1227,7 @@ function Dashboard() {
 
       if (rect.width <= 0 || rect.height <= 0) return;
 
+      // Panel A: adjusts the height of the map area.
       if (panelDrag.panel === 'A') {
         const difference =
           ((event.clientY - panelDrag.startPosition) /
@@ -985,11 +1248,14 @@ function Dashboard() {
         setMapHeight(
           Math.min(
             MAX_MAP_HEIGHT,
-            Math.max(MIN_MAP_HEIGHT, nextMapHeight)
-          )
+            Math.max(MIN_MAP_HEIGHT, nextMapHeight),
+          ),
         );
       }
 
+      // Panel B: adjusts the width of Message Operations.
+      // Beacon width is reduced when necessary so Telemetry
+      // always retains its minimum available width.
       if (panelDrag.panel === 'B') {
         const difference =
           ((panelDrag.startPosition - event.clientX) /
@@ -1005,16 +1271,29 @@ function Dashboard() {
           return;
         }
 
-        setPanelBCollapsed(false);
+        const clampedMissionWidth = Math.min(
+          MAX_MISSION_WIDTH,
+          Math.max(MIN_MISSION_WIDTH, nextMissionWidth),
+        );
 
-        setMissionWidth(
+        const maximumBeaconWidth =
+          100 -
+          clampedMissionWidth -
+          MIN_TELEMETRY_WIDTH;
+
+        setPanelBCollapsed(false);
+        setMissionWidth(clampedMissionWidth);
+
+        setBeaconWidth((currentBeaconWidth) =>
           Math.min(
-            MAX_MISSION_WIDTH,
-            Math.max(MIN_MISSION_WIDTH, nextMissionWidth)
-          )
+            currentBeaconWidth,
+            maximumBeaconWidth,
+          ),
         );
       }
 
+      // Panel C: adjusts the width of the Beacon panel.
+      // Prevents the Telemetry panel from becoming too narrow.
       if (panelDrag.panel === 'C') {
         const difference =
           ((event.clientX - panelDrag.startPosition) /
@@ -1026,18 +1305,19 @@ function Dashboard() {
 
         const availableMaximum = Math.min(
           MAX_BEACON_WIDTH,
-          100 - missionWidth - MIN_TELEMETRY_WIDTH
+          100 - missionWidth - MIN_TELEMETRY_WIDTH,
         );
 
         setBeaconWidth(
           Math.min(
             availableMaximum,
-            Math.max(MIN_BEACON_WIDTH, nextBeaconWidth)
-          )
+            Math.max(MIN_BEACON_WIDTH, nextBeaconWidth),
+          ),
         );
       }
     };
 
+    // Ends the resize operation when the pointer is released or cancelled.
     const handlePointerUp = () => {
       setPanelDrag(null);
     };
@@ -1055,6 +1335,8 @@ function Dashboard() {
 
   // =========================================
   // RESTORE COLLAPSED PANELS
+  // Restores panels A and B to their default
+  // dimensions when their restore controls are used.
   // =========================================
 
   const restorePanelA = () => {
@@ -1069,39 +1351,50 @@ function Dashboard() {
 
   // =========================================
   // BEACON SELECTION
+  // Handles Beacon selection, clearing, and
+  // synchronisation with active dashboard filters.
   // =========================================
 
+  // Selects a Beacon and requests that the map focuses on it.
   const handleSelectBeacon = (uid: string) => {
+    selectedBeaconUidRef.current = uid;
+
     setSelectedBeaconUid(uid);
     setFocusRequest((current) => current + 1);
   };
 
+  // Clears the selected and hovered Beacon and restores map visibility.
   const handleClearSelection = () => {
+    selectedBeaconUidRef.current = null;
+
     setSelectedBeaconUid(null);
     setHoveredBeaconUid(null);
     setHideOtherBeacons(false);
   };
 
+  // Restore all Beacons when no Beacon is selected.
   useEffect(() => {
     if (!selectedBeaconUid) {
       setHideOtherBeacons(false);
     }
   }, [selectedBeaconUid]);
 
+  // Clear a selection or hover state if its Beacon is excluded by the filters.
   useEffect(() => {
     if (
       selectedBeaconUid &&
       !filteredBeacons.some(
-        (beacon) => beacon.uid === selectedBeaconUid
+        (beacon) => beacon.uid === selectedBeaconUid,
       )
     ) {
+      selectedBeaconUidRef.current = null;
       setSelectedBeaconUid(null);
     }
 
     if (
       hoveredBeaconUid &&
       !filteredBeacons.some(
-        (beacon) => beacon.uid === hoveredBeaconUid
+        (beacon) => beacon.uid === hoveredBeaconUid,
       )
     ) {
       setHoveredBeaconUid(null);
@@ -1114,6 +1407,8 @@ function Dashboard() {
 
   // =========================================
   // DASHBOARD RENDER
+  // Renders the map, panels, notifications,
+  // and interactive layout controls.
   // =========================================
 
   return (
@@ -1139,7 +1434,10 @@ function Dashboard() {
         } as CSSProperties
       }
     >
-      {/* MAP */}
+      {/* =========================================
+          WORLD MAP
+          Displays Beacon locations and selection.
+      ========================================= */}
 
       <div className="dashboard__map">
         <WorldMap
@@ -1154,7 +1452,11 @@ function Dashboard() {
         />
       </div>
 
-      {/* BEACON SELECTION PANEL */}
+      {/* =========================================
+          BEACON PANEL
+          Provides Beacon selection, filtering,
+          and unseen notification information.
+      ========================================= */}
 
       <BeaconPanel
         beacons={beacons}
@@ -1176,7 +1478,10 @@ function Dashboard() {
         error={error}
       />
 
-      {/* TELEMETRY PANEL */}
+      {/* =========================================
+          TELEMETRY PANEL
+          Displays telemetry for the selected Beacon.
+      ========================================= */}
 
       {selectedBeacon && (
         <TelemetryPanel
@@ -1185,7 +1490,11 @@ function Dashboard() {
         />
       )}
 
-      {/* MESSAGE OPERATION PANEL */}
+      {/* =========================================
+          MESSAGE OPERATION PANEL
+          Displays messages and allows operators
+          to submit and monitor Beacon operations.
+      ========================================= */}
 
       {selectedBeacon && (
         <MessageOperationPanel
@@ -1195,7 +1504,7 @@ function Dashboard() {
           onNotificationEnabledChange={(enabled: boolean) =>
             handleNotificationEnabledChange(
               selectedBeacon.uid,
-              enabled
+              enabled,
             )
           }
           openMessageRequest={openMessageRequest}
@@ -1206,7 +1515,10 @@ function Dashboard() {
         />
       )}
 
-      {/* FLOATING NOTIFICATIONS */}
+      {/* =========================================
+          FLOATING NOTIFICATIONS
+          Displays incoming message notifications.
+      ========================================= */}
 
       <NotificationContainer
         notifications={notifications}
@@ -1215,7 +1527,10 @@ function Dashboard() {
         onOpen={handleOpenNotification}
       />
 
-      {/* PANEL A: TOP EDGE RESIZE HANDLE */}
+      {/* =========================================
+          PANEL A RESIZE HANDLE
+          Resizes the map and lower dashboard panels.
+      ========================================= */}
 
       {isBeaconSelected && !panelACollapsed && (
         <div
@@ -1231,7 +1546,10 @@ function Dashboard() {
         </div>
       )}
 
-      {/* PANEL C: BEACON / TELEMETRY DIVIDER */}
+      {/* =========================================
+          PANEL C RESIZE HANDLE
+          Resizes the Beacon and Telemetry panel widths.
+      ========================================= */}
 
       {isBeaconSelected && !panelACollapsed && (
         <div
@@ -1247,7 +1565,10 @@ function Dashboard() {
         </div>
       )}
 
-      {/* PANEL B: MESSAGE OPERATION DIVIDER */}
+      {/* =========================================
+          PANEL B RESIZE HANDLE
+          Resizes the Message Operations panel width.
+      ========================================= */}
 
       {isBeaconSelected && !panelBCollapsed && (
         <div
@@ -1263,7 +1584,10 @@ function Dashboard() {
         </div>
       )}
 
-      {/* RESTORE PANEL A */}
+      {/* =========================================
+          RESTORE PANEL A
+          Restores the Beacon and Telemetry area.
+      ========================================= */}
 
       {isBeaconSelected && panelACollapsed && (
         <button
@@ -1276,7 +1600,10 @@ function Dashboard() {
         </button>
       )}
 
-      {/* RESTORE PANEL B */}
+      {/* =========================================
+          RESTORE PANEL B
+          Restores the Message Operations panel.
+      ========================================= */}
 
       {isBeaconSelected && panelBCollapsed && (
         <button

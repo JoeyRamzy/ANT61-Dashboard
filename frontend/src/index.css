@@ -1,39 +1,51 @@
 
-/* =========================================
-   ANT61 MISSION CONTROL
-   GLOBAL APPLICATION STYLES
-========================================= */
+/*
+ * Global Application Styles
+ *
+ * Defines the global design variables, foundational element styles,
+ * accessibility preferences and shared visual behaviour for the
+ * ANT61 Beacon Mission Control application.
+ */
 
 /* =========================================
-   GLOBAL SETTINGS VARIABLES
+   GLOBAL THEME VARIABLES
+   Centralises colours, sizing and display scales
+   used throughout the dashboard.
 ========================================= */
 
 :root {
   color-scheme: dark;
 
+  /* Dashboard display scales. */
   --dashboard-text-scale: 1;
   --dashboard-interface-scale: 1;
   --dashboard-ui-scale: 1;
   --dashboard-telemetry-scale: 1;
   --dashboard-map-satellite-icon-size: 24px;
 
+  /* Background and panel colours. */
   --dashboard-bg: #111318;
   --dashboard-panel: #191d24;
   --dashboard-panel-light: #202630;
 
+  /* Text and border colours. */
   --dashboard-text: #f1f3f5;
   --dashboard-muted: #9ba3ad;
   --dashboard-border: #303741;
 
+  /* Status and interaction colours. */
   --dashboard-accent: #f2cd58;
   --dashboard-danger: #ef4444;
   --dashboard-success: #65c99a;
 
+  /* Accessibility colours. */
   --dashboard-focus-color: #f2cd58;
 }
 
 /* =========================================
-   GLOBAL APPLICATION RESET
+   GLOBAL ELEMENT RESET
+   Establishes consistent sizing and base styles
+   across all application elements.
 ========================================= */
 
 * {
@@ -48,7 +60,6 @@ html {
   background-color: var(--dashboard-bg);
   color: var(--dashboard-text);
 
-  color-scheme: dark;
   scroll-behavior: smooth;
 }
 
@@ -65,6 +76,12 @@ body {
   font-size: calc(16px * var(--dashboard-text-scale, 1));
 }
 
+/* =========================================
+   REACT ROOT CONTAINER
+   Provides the main layout foundation for the
+   mounted React application.
+========================================= */
+
 #root {
   display: flex;
   flex-direction: column;
@@ -80,6 +97,8 @@ body {
 
 /* =========================================
    GLOBAL FORM ELEMENTS
+   Ensures form controls inherit consistent
+   typography and interaction behaviour.
 ========================================= */
 
 button,
@@ -97,13 +116,21 @@ button:disabled {
   cursor: not-allowed;
 }
 
+/* =========================================
+   GLOBAL MEDIA ELEMENTS
+   Prevents images and SVG elements from
+   exceeding their containing elements.
+========================================= */
+
 img,
 svg {
   max-width: 100%;
 }
 
 /* =========================================
-   GLOBAL FOCUS ACCESSIBILITY
+   GLOBAL KEYBOARD FOCUS
+   Provides a visible focus indicator for
+   keyboard-accessible interactive elements.
 ========================================= */
 
 :focus-visible {
@@ -113,6 +140,8 @@ svg {
 
 /* =========================================
    GLOBAL HIGH CONTRAST
+   Increases text and border contrast when
+   high-contrast mode is enabled.
 ========================================= */
 
 html[data-dashboard-high-contrast='true'] {
@@ -135,13 +164,27 @@ html[data-dashboard-high-contrast='true'] :focus-visible {
 
 /* =========================================
    GLOBAL REDUCED MOTION
+   Disables unnecessary animations and transitions
+   when the user prefers reduced motion.
 ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
-  html {
+  html,
+  html * ,
+  html *::before,
+  html *::after {
     scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
+
+/* =========================================
+   DASHBOARD REDUCED ANIMATIONS
+   Applies reduced-motion behaviour when the
+   dashboard animation setting is enabled.
+========================================= */
 
 html[data-dashboard-reduce-animations='true'] {
   scroll-behavior: auto !important;
@@ -158,6 +201,8 @@ html[data-dashboard-reduce-animations='true'] *::after {
 
 /* =========================================
    GLOBAL SCROLLBARS
+   Applies consistent scrollbar dimensions
+   and colours throughout the application.
 ========================================= */
 
 * {

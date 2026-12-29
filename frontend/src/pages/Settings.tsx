@@ -1,3 +1,9 @@
+/**
+ * ANT61 Mission Control — Settings
+ *
+ * Provides dashboard visual, accessibility, map and notification
+ * configuration, including per-Beacon notification preferences.
+ */
 
 import {
   useCallback,
@@ -36,10 +42,6 @@ import {
 } from '../Context/DashboardSettingsContext';
 
 import './Settings.css';
-
-/* =========================================
-   TYPES
-========================================= */
 
 interface SettingsProps {
   notificationEnabledByBeacon?: Record<string, boolean>;
@@ -90,28 +92,29 @@ const satelliteScale: Record<SatelliteIconSize, number> = {
   large: 32,
 };
 
-/* =========================================
-   HELPERS
-========================================= */
+const RAIL_INSET = 4;
+const RAIL_RANGE = 100 - RAIL_INSET * 2;
+const SECTION_ACTIVATION_LINE = 0.35;
 
+// Shortens UUIDs for compact display.
 function shortenId(uid: string): string {
   return uid.slice(0, 8);
 }
 
+// Creates an independent settings object.
 function cloneSettings(
   settings: DashboardSettings
 ): DashboardSettings {
   return cloneDashboardSettings(settings);
 }
 
-/**
- * Fetch full Beacon records.
- *
- * Team and Satellite information comes from /api/beacons,
- * not from the Beacon location endpoint.
- */
-async function fetchBeacons(): Promise<BeaconOption[]> {
-  const response = await fetch(`${API_BASE_URL}/beacons`);
+// Fetches Beacon records and their Team and Satellite assignments.
+async function fetchBeacons(
+  signal?: AbortSignal
+): Promise<BeaconOption[]> {
+  const response = await fetch(`${API_BASE_URL}/beacons`, {
+    signal,
+  });
 
   if (!response.ok) {
     throw new Error(`Beacon request failed: ${response.status}`);
@@ -140,10 +143,6 @@ async function fetchBeacons(): Promise<BeaconOption[]> {
       satellite_uid: beacon.satellite_uid ?? null,
     }));
 }
-
-/* =========================================
-   SECTION ACTIONS
-========================================= */
 
 function SectionActions({
   saved,
@@ -183,20 +182,10 @@ function SectionActions({
   );
 }
 
-/* =========================================
-   SETTINGS COMPONENT
-========================================= */
-
 function Settings({
   notificationEnabledByBeacon,
   onSaveNotificationSettings,
 }: SettingsProps) {
-  /*
-   * The context is the source of truth for saved settings.
-   *
-   * `settings` contains the user's current editable draft.
-   * `savedSettings` contains the last successfully saved version.
-   */
   const {
     settings: contextSettings,
     saveSettings: saveContextSettings,
@@ -227,9 +216,9 @@ function Settings({
   const [globalSaved, setGlobalSaved] = useState(false);
 
   const [scrollProgress, setScrollProgress] = useState(0);
+  const [activeSectionIndex, setActiveSectionIndex] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
 
-  // Notification hierarchy state.
   const [teamFilter, setTeamFilter] = useState(ALL_FILTER);
   const [satelliteFilter, setSatelliteFilter] = useState(ALL_FILTER);
 
@@ -250,21 +239,23 @@ function Settings({
     notifications: null,
   });
 
-  /* =========================================
-     LOAD FULL BEACON RECORDS
-  ========================================= */
+  const notificationPreferencesRef = useRef(
+    notificationEnabledByBeacon
+  );
+
+  notificationPreferencesRef.current = notificationEnabledByBeacon;
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
 
     async function loadBeacons() {
       try {
         setBeaconLoading(true);
         setBeaconError('');
 
-        const records = await fetchBeacons();
+        const records = await fetchBeacons(controller.signal);
 
-        if (!active) return;
+        if (controller.signal.aborted) return;
 
         const uniqueBeacons = Array.from(
           new Map(
@@ -274,19 +265,19 @@ function Settings({
 
         setBeacons(uniqueBeacons);
 
-        /*
-         * Add default notification preferences for newly discovered
-         * Beacons without overwriting previously saved preferences.
-         */
+        const latestPreferences =
+          notificationPreferencesRef.current;
+
         setSettings((current) => {
           const next = cloneSettings(current);
 
           uniqueBeacons.forEach((beacon) => {
             if (
-              next.notifications.enabledByBeacon[beacon.uid] === undefined
+              next.notifications.enabledByBeacon[beacon.uid] ===
+              undefined
             ) {
               next.notifications.enabledByBeacon[beacon.uid] =
-                notificationEnabledByBeacon?.[beacon.uid] ?? true;
+                latestPreferences?.[beacon.uid] ?? true;
             }
           });
 
@@ -298,25 +289,33 @@ function Settings({
 
           uniqueBeacons.forEach((beacon) => {
             if (
-              next.notifications.enabledByBeacon[beacon.uid] === undefined
+              next.notifications.enabledByBeacon[beacon.uid] ===
+              undefined
             ) {
               next.notifications.enabledByBeacon[beacon.uid] =
-                notificationEnabledByBeacon?.[beacon.uid] ?? true;
+                latestPreferences?.[beacon.uid] ?? true;
             }
           });
 
           return next;
         });
       } catch (error) {
+        if (
+          error instanceof Error &&
+          error.name === 'AbortError'
+        ) {
+          return;
+        }
+
         console.error('Could not load Beacons:', error);
 
-        if (active) {
+        if (!controller.signal.aborted) {
           setBeaconError(
             'Unable to load Beacons. Check your connection and try again.'
           );
         }
       } finally {
-        if (active) {
+        if (!controller.signal.aborted) {
           setBeaconLoading(false);
         }
       }
@@ -325,13 +324,9 @@ function Settings({
     loadBeacons();
 
     return () => {
-      active = false;
+      controller.abort();
     };
-  }, [notificationEnabledByBeacon]);
-
-  /* =========================================
-     BEACON HIERARCHY AND FILTERS
-  ========================================= */
+  }, []);
 
   const teamIds = useMemo(
     () =>
@@ -403,10 +398,6 @@ function Settings({
     return Object.entries(groups);
   }, [filteredBeacons]);
 
-  /* =========================================
-     NOTIFICATION SELECTION HELPERS
-  ========================================= */
-
   const enabledCount = beacons.filter(
     (beacon) =>
       settings.notifications.enabledByBeacon[beacon.uid] ?? true
@@ -417,6 +408,7 @@ function Settings({
 
   const noBeaconsSelected = enabledCount === 0;
 
+  // Checks whether every Beacon in a group has notifications enabled.
   function isGroupFullySelected(groupBeacons: BeaconOption[]) {
     return (
       groupBeacons.length > 0 &&
@@ -427,6 +419,7 @@ function Settings({
     );
   }
 
+  // Checks whether only some Beacons in a group have notifications enabled.
   function isGroupPartiallySelected(groupBeacons: BeaconOption[]) {
     const selectedCount = groupBeacons.filter(
       (beacon) =>
@@ -436,6 +429,17 @@ function Settings({
     return selectedCount > 0 && selectedCount < groupBeacons.length;
   }
 
+  // Marks a settings section as having unsaved changes.
+  function markUnsaved(section: SectionKey) {
+    setSavedSections((current) => ({
+      ...current,
+      [section]: false,
+    }));
+
+    setGlobalSaved(false);
+  }
+
+  // Updates notification preferences for every Beacon in a group.
   function setBeaconGroupSelection(
     groupBeacons: BeaconOption[],
     enabled: boolean
@@ -453,14 +457,17 @@ function Settings({
     markUnsaved('notifications');
   }
 
+  // Enables notifications for all Beacons.
   function selectAllBeacons() {
     setBeaconGroupSelection(beacons, true);
   }
 
+  // Disables notifications for all Beacons.
   function deselectAllBeacons() {
     setBeaconGroupSelection(beacons, false);
   }
 
+  // Toggles notification preferences for a Team.
   function toggleTeamSelection(groupBeacons: BeaconOption[]) {
     setBeaconGroupSelection(
       groupBeacons,
@@ -468,6 +475,7 @@ function Settings({
     );
   }
 
+  // Toggles notification preferences for a Satellite.
   function toggleSatelliteSelection(groupBeacons: BeaconOption[]) {
     setBeaconGroupSelection(
       groupBeacons,
@@ -475,6 +483,7 @@ function Settings({
     );
   }
 
+  // Updates notification preferences for an individual Beacon.
   function updateBeaconNotification(uid: string, enabled: boolean) {
     setSettings((current) => ({
       ...current,
@@ -490,6 +499,7 @@ function Settings({
     markUnsaved('notifications');
   }
 
+  // Expands or collapses a Team group.
   function toggleTeam(teamKey: string) {
     setCollapsedTeams((previous) => ({
       ...previous,
@@ -497,6 +507,7 @@ function Settings({
     }));
   }
 
+  // Expands or collapses a Satellite group.
   function toggleSatellite(satelliteKey: string) {
     setCollapsedSatellites((previous) => ({
       ...previous,
@@ -504,11 +515,8 @@ function Settings({
     }));
   }
 
-  /* =========================================
-     SCROLL PROGRESS RAIL
-  ========================================= */
-
-  const updateScrollProgress = useCallback(() => {
+  // Calculates page scroll progress and identifies the active section.
+  const updateScrollPosition = useCallback(() => {
     const documentElement = document.documentElement;
 
     const scrollableHeight =
@@ -520,48 +528,94 @@ function Settings({
         : 0;
 
     setScrollProgress(Math.min(100, Math.max(0, progress)));
+
+    const activationPosition =
+      window.innerHeight * SECTION_ACTIVATION_LINE;
+
+    const isAtBottom =
+      window.scrollY + window.innerHeight >=
+      documentElement.scrollHeight - 2;
+
+    if (isAtBottom) {
+      setActiveSectionIndex(SECTIONS.length - 1);
+      return;
+    }
+
+    let nextActiveIndex = 0;
+
+    SECTIONS.forEach((section, index) => {
+      const element = sectionRefs.current[section.id];
+
+      if (!element) return;
+
+      const sectionTop = element.getBoundingClientRect().top;
+
+      if (sectionTop <= activationPosition) {
+        nextActiveIndex = index;
+      }
+    });
+
+    setActiveSectionIndex(nextActiveIndex);
   }, []);
 
   useEffect(() => {
-    window.addEventListener('scroll', updateScrollProgress, {
+    let animationFrame = 0;
+
+    const handleScroll = () => {
+      if (animationFrame) return;
+
+      animationFrame = window.requestAnimationFrame(() => {
+        animationFrame = 0;
+        updateScrollPosition();
+      });
+    };
+
+    window.addEventListener('scroll', handleScroll, {
       passive: true,
     });
 
-    window.addEventListener('resize', updateScrollProgress);
+    window.addEventListener('resize', handleScroll);
 
-    updateScrollProgress();
+    updateScrollPosition();
 
     return () => {
-      window.removeEventListener('scroll', updateScrollProgress);
-      window.removeEventListener('resize', updateScrollProgress);
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('resize', handleScroll);
+
+      if (animationFrame) {
+        window.cancelAnimationFrame(animationFrame);
+      }
     };
-  }, [updateScrollProgress]);
+  }, [updateScrollPosition]);
 
-  const scrollToPosition = useCallback(
-    (clientY: number) => {
-      const rail = scrollRailRef.current;
-      if (!rail) return;
+  // Converts a pointer position on the rail into a page scroll position.
+  const scrollToPosition = useCallback((clientY: number) => {
+    const rail = scrollRailRef.current;
+    if (!rail) return;
 
-      const rect = rail.getBoundingClientRect();
+    const rect = rail.getBoundingClientRect();
 
-      const relativeY = Math.max(
-        0,
-        Math.min(clientY - rect.top, rect.height)
-      );
+    const inset = rect.height * (RAIL_INSET / 100);
+    const usableHeight = Math.max(0, rect.height - inset * 2);
 
-      const progress = rect.height > 0 ? relativeY / rect.height : 0;
+    const relativeY = Math.max(
+      0,
+      Math.min(clientY - rect.top - inset, usableHeight)
+    );
 
-      const scrollableHeight =
-        document.documentElement.scrollHeight - window.innerHeight;
+    const progress =
+      usableHeight > 0 ? relativeY / usableHeight : 0;
 
-      window.scrollTo({
-        top: progress * scrollableHeight,
-        behavior: 'auto',
-      });
-    },
-    []
-  );
+    const scrollableHeight =
+      document.documentElement.scrollHeight - window.innerHeight;
 
+    window.scrollTo({
+      top: progress * scrollableHeight,
+      behavior: 'auto',
+    });
+  }, []);
+
+  // Starts dragging the scroll navigation rail.
   function handleRailPointerDown(
     event: ReactPointerEvent<HTMLDivElement>
   ) {
@@ -572,6 +626,7 @@ function Settings({
     scrollToPosition(event.clientY);
   }
 
+  // Updates page position while dragging the scroll navigation rail.
   function handleRailPointerMove(
     event: ReactPointerEvent<HTMLDivElement>
   ) {
@@ -580,6 +635,7 @@ function Settings({
     scrollToPosition(event.clientY);
   }
 
+  // Stops dragging the scroll navigation rail.
   function handleRailPointerUp(
     event: ReactPointerEvent<HTMLDivElement>
   ) {
@@ -590,6 +646,7 @@ function Settings({
     }
   }
 
+  // Scrolls to a selected section using the current motion preference.
   function scrollToSection(section: SectionKey) {
     sectionRefs.current[section]?.scrollIntoView({
       behavior: settings.accessibility.reducedMotion
@@ -599,35 +656,7 @@ function Settings({
     });
   }
 
-  const activeSectionIndex = (() => {
-    const thresholds = SECTIONS.map(
-      (_, index) => (index / (SECTIONS.length - 1)) * 100
-    );
-
-    let activeIndex = 0;
-
-    thresholds.forEach((threshold, index) => {
-      if (scrollProgress >= threshold - 1) {
-        activeIndex = index;
-      }
-    });
-
-    return activeIndex;
-  })();
-
-  /* =========================================
-     SETTINGS UPDATES
-  ========================================= */
-
-  function markUnsaved(section: SectionKey) {
-    setSavedSections((current) => ({
-      ...current,
-      [section]: false,
-    }));
-
-    setGlobalSaved(false);
-  }
-
+  // Updates visual configuration values.
   function updateVisual<K extends keyof VisualSettings>(
     key: K,
     value: VisualSettings[K]
@@ -643,6 +672,7 @@ function Settings({
     markUnsaved('visual');
   }
 
+  // Updates accessibility configuration values.
   function updateAccessibility<
     K extends keyof AccessibilitySettings
   >(
@@ -660,6 +690,7 @@ function Settings({
     markUnsaved('accessibility');
   }
 
+  // Updates map configuration values.
   function updateMap<K extends keyof MapSettings>(
     key: K,
     value: MapSettings[K]
@@ -675,6 +706,7 @@ function Settings({
     markUnsaved('map');
   }
 
+  // Updates notification configuration values.
   function updateNotifications<
     K extends keyof NotificationSettings
   >(
@@ -692,19 +724,12 @@ function Settings({
     markUnsaved('notifications');
   }
 
-  /* =========================================
-     SAVE / RESTORE DEFAULTS
-  ========================================= */
-
-  /**
-   * Save a complete settings object through the shared context.
-   *
-   * The context handles persistence and global CSS application.
-   */
+  // Saves settings through the shared dashboard settings context.
   function persistSettings(next: DashboardSettings): boolean {
     return saveContextSettings(next);
   }
 
+  // Saves the selected section while retaining other saved sections.
   function saveSection(section: SectionKey) {
     const next = cloneSettings({
       ...savedSettings,
@@ -729,11 +754,7 @@ function Settings({
     setGlobalSaved(false);
   }
 
-  /**
-   * Restore one section to its original default values.
-   *
-   * This does not save automatically.
-   */
+  // Restores one section to its default values without saving automatically.
   function resetSection(section: SectionKey) {
     const defaults = cloneSettings(DEFAULT_DASHBOARD_SETTINGS);
 
@@ -756,6 +777,7 @@ function Settings({
     setGlobalSaved(false);
   }
 
+  // Saves all current settings.
   function saveAll() {
     const next = cloneSettings(settings);
 
@@ -777,11 +799,7 @@ function Settings({
     setGlobalSaved(true);
   }
 
-  /**
-   * Restore every section to its original default values.
-   *
-   * This does not save automatically.
-   */
+  // Restores all settings to their default values without saving automatically.
   function resetAll() {
     const defaults = cloneSettings(DEFAULT_DASHBOARD_SETTINGS);
 
@@ -801,13 +819,8 @@ function Settings({
     setGlobalSaved(false);
   }
 
-  /* =========================================
-     RENDER
-  ========================================= */
-
   return (
     <div className="settings-shell">
-      {/* FIXED SCROLL NAVIGATION */}
       <aside className="settings-scroll-rail">
         <div
           ref={scrollRailRef}
@@ -824,12 +837,18 @@ function Settings({
 
           <div
             className="settings-scroll-track-progress"
-            style={{ height: `${scrollProgress}%` }}
+            style={{
+              top: `${RAIL_INSET}%`,
+              height: `${scrollProgress * (RAIL_RANGE / 100)}%`,
+            }}
           />
 
           {SECTIONS.map((section, index) => {
             const threshold =
               (index / (SECTIONS.length - 1)) * 100;
+
+            const markerPosition =
+              RAIL_INSET + threshold * (RAIL_RANGE / 100);
 
             const filled = scrollProgress >= threshold - 1;
             const active = activeSectionIndex === index;
@@ -841,13 +860,14 @@ function Settings({
                 className={`settings-scroll-node ${
                   filled ? 'is-filled' : ''
                 } ${active ? 'is-active' : ''}`}
-                style={{ top: `${threshold}%` }}
+                style={{ top: `${markerPosition}%` }}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
                   event.stopPropagation();
                   scrollToSection(section.id);
                 }}
                 aria-label={`Scroll to ${section.label.toLowerCase()} configuration`}
+                aria-current={active ? 'location' : undefined}
               >
                 <span className="settings-scroll-dot" />
 
@@ -861,12 +881,9 @@ function Settings({
             );
           })}
         </div>
-
-        <span className="settings-scroll-hint">SCROLL</span>
       </aside>
 
       <main className="settings-page">
-        {/* PAGE HEADER */}
         <header className="settings-header">
           <div className="settings-header-rule">
             <span />
@@ -885,9 +902,6 @@ function Settings({
           </p>
         </header>
 
-        {/* =====================================
-            01 — VISUAL CONFIGURATION
-        ===================================== */}
         <section
           className="settings-section"
           id="settings-visual"
@@ -994,9 +1008,6 @@ function Settings({
           />
         </section>
 
-        {/* =====================================
-            02 — ACCESSIBILITY CONFIGURATION
-        ===================================== */}
         <section
           className="settings-section"
           id="settings-accessibility"
@@ -1085,9 +1096,6 @@ function Settings({
           />
         </section>
 
-        {/* =====================================
-            03 — MAP CONFIGURATION
-        ===================================== */}
         <section
           className="settings-section"
           id="settings-map"
@@ -1203,9 +1211,6 @@ function Settings({
           />
         </section>
 
-        {/* =====================================
-            04 — NOTIFICATION CONFIGURATION
-        ===================================== */}
         <section
           className="settings-section"
           id="settings-notifications"
@@ -1232,7 +1237,6 @@ function Settings({
           </div>
 
           <div className="settings-card settings-notifications-card">
-            {/* NOTIFICATION SUMMARY */}
             <div className="settings-card-subheading">
               <div>
                 <h3>Beacon Notifications</h3>
@@ -1247,7 +1251,6 @@ function Settings({
               </span>
             </div>
 
-            {/* GLOBAL SELECT / DESELECT */}
             <div className="settings-notification-selection-toolbar">
               <div className="settings-notification-selection-info">
                 <span className="settings-notification-selection-label">
@@ -1284,7 +1287,6 @@ function Settings({
               </div>
             </div>
 
-            {/* TEAM AND SATELLITE FILTERS */}
             <div className="settings-notification-filters">
               <label className="settings-filter-field">
                 <span>TEAM</span>
@@ -1336,7 +1338,6 @@ function Settings({
               </label>
             </div>
 
-            {/* BEACON LOADING / ERROR / EMPTY */}
             {beaconLoading ? (
               <div className="settings-beacon-message">
                 <span className="settings-loading-spinner" />
@@ -1371,7 +1372,6 @@ function Settings({
                       className="settings-team-group"
                       key={teamKey}
                     >
-                      {/* TEAM HEADER */}
                       <div className="settings-hierarchy-heading settings-team-heading">
                         <button
                           type="button"
@@ -1468,7 +1468,6 @@ function Settings({
                                 className="settings-satellite-group"
                                 key={uniqueSatelliteKey}
                               >
-                                {/* SATELLITE HEADER */}
                                 <div className="settings-hierarchy-heading settings-satellite-heading">
                                   <button
                                     type="button"
@@ -1555,7 +1554,6 @@ function Settings({
                                   </div>
                                 </div>
 
-                                {/* SATELLITE BEACONS */}
                                 {!isSatelliteCollapsed && (
                                   <div className="settings-satellite-content">
                                     {satelliteGroup.beacons.map(
@@ -1653,7 +1651,6 @@ function Settings({
               </div>
             )}
 
-            {/* NOTIFICATION DURATION */}
             <div className="settings-row settings-notification-extra">
               <div className="settings-row-copy">
                 <h3>Notification Duration</h3>
@@ -1683,7 +1680,6 @@ function Settings({
               </div>
             </div>
 
-            {/* NOTIFICATION POSITION */}
             <div className="settings-row">
               <div className="settings-row-copy">
                 <h3>Notification Position</h3>
@@ -1720,9 +1716,6 @@ function Settings({
           />
         </section>
 
-        {/* =====================================
-            GLOBAL SAVE / RESTORE DEFAULTS
-        ===================================== */}
         <footer className="settings-global-actions">
           <div className="settings-global-actions-copy">
             <div className="settings-global-kicker">

@@ -3,7 +3,20 @@
  * TelemetryPanel.tsx
  *
  * Displays Beacon telemetry and the associated Satellite record.
- * Includes telemetry health indicators and abnormal-value warnings.
+ *
+ * Responsibilities:
+ * - Display Beacon identification and assignment information.
+ * - Display real-time telemetry readings.
+ * - Highlight abnormal telemetry values.
+ * - Display Beacon operating-temperature warnings.
+ * - Retrieve and display the associated Satellite record.
+ * - Provide Beacon and Satellite information tabs.
+ *
+ * Notes:
+ * - Battery, signal and latency thresholds are operational warning
+ *   thresholds, not manufacturer-specified hardware limits.
+ * - Documented temperature limits are only applied to Beacon M.
+ * - Mock Satellite data can be enabled for demonstrations.
  */
 
 import { useEffect, useState } from 'react';
@@ -33,6 +46,10 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutlineOutlined';
 
 import './TelemetryPanel.css';
 
+/* =========================================
+   TYPES
+========================================= */
+
 interface TelemetryPanelProps {
   beacon: Beacon;
   telemetry: BeaconTelemetry | null;
@@ -58,17 +75,27 @@ type MetricStatus = {
   className: string;
 };
 
-const USE_MOCK_SATELLITE_DATA = true;
+/* =========================================
+   CONFIGURATION
+========================================= */
+
+// Set to true only when deliberately demonstrating mock Satellite data.
+
+const USE_MOCK_SATELLITE_DATA = false;
 
 // Documented Beacon M operating temperature limits.
+
 const BEACON_TEMPERATURE_MIN = -45;
 const BEACON_TEMPERATURE_MAX = 70;
 
 // Initial operational warning thresholds.
 // These are not manufacturer-specified hardware limits.
+
 const BATTERY_LOW_THRESHOLD = 10;
 const SIGNAL_POOR_THRESHOLD = 2;
 const LATENCY_HIGH_THRESHOLD = 3000;
+
+// Temporary Satellite data used only when mock mode is enabled.
 
 const MOCK_SATELLITE: Satellite = {
   uid: '208349fc-d3e3-4fbc-8339-a379fe2763ab',
@@ -91,16 +118,39 @@ const MOCK_SATELLITE: Satellite = {
    GENERAL VALIDATION
 ========================================= */
 
-// Checks whether a numeric reading is available and valid.
-// The type predicate tells TypeScript the value is a number when true.
+// Checks whether a numeric reading is available and finite.
 
 function isValidNumber(
-  value: number | null | undefined
+  value: number | null | undefined,
 ): value is number {
   return (
     value !== null &&
     value !== undefined &&
     Number.isFinite(value)
+  );
+}
+
+// Checks whether a battery percentage is within its valid range.
+
+function isValidBatteryPercentage(
+  value: number | null | undefined,
+): value is number {
+  return (
+    isValidNumber(value) &&
+    value >= 0 &&
+    value <= 100
+  );
+}
+
+// Checks whether signal quality is within its documented display scale.
+
+function isValidSignalQuality(
+  value: number | null | undefined,
+): value is number {
+  return (
+    isValidNumber(value) &&
+    value >= 0 &&
+    value <= 10
   );
 }
 
@@ -112,10 +162,10 @@ function isValidNumber(
 
 function isBatteryLow(
   batteryRemaining: number | null | undefined,
-  batteryCharging: boolean | null | undefined
+  batteryCharging: boolean | null | undefined,
 ): boolean {
   if (
-    !isValidNumber(batteryRemaining) ||
+    !isValidBatteryPercentage(batteryRemaining) ||
     batteryCharging === true
   ) {
     return false;
@@ -128,12 +178,12 @@ function isBatteryLow(
 
 function getBatteryStatus(
   batteryRemaining: number | null | undefined,
-  batteryCharging: boolean | null | undefined
+  batteryCharging: boolean | null | undefined,
 ): MetricStatus {
-  if (!isValidNumber(batteryRemaining)) {
+  if (!isValidBatteryPercentage(batteryRemaining)) {
     return {
       label: 'Unavailable',
-      description: 'Battery remaining information is unavailable.',
+      description: 'Battery remaining information is unavailable or outside the valid 0–100% range.',
       className: 'unavailable',
     };
   }
@@ -168,9 +218,9 @@ function getBatteryStatus(
 // Determines whether the signal quality should display a warning.
 
 function isSignalPoor(
-  signalQuality: number | null | undefined
+  signalQuality: number | null | undefined,
 ): boolean {
-  if (!isValidNumber(signalQuality)) {
+  if (!isValidSignalQuality(signalQuality)) {
     return false;
   }
 
@@ -180,12 +230,12 @@ function isSignalPoor(
 // Returns the appropriate signal quality status for display.
 
 function getSignalStatus(
-  signalQuality: number | null | undefined
+  signalQuality: number | null | undefined,
 ): MetricStatus {
-  if (!isValidNumber(signalQuality)) {
+  if (!isValidSignalQuality(signalQuality)) {
     return {
       label: 'Unavailable',
-      description: 'Signal quality information is unavailable.',
+      description: 'Signal quality information is unavailable or outside the valid 0–10 range.',
       className: 'unavailable',
     };
   }
@@ -212,7 +262,7 @@ function getSignalStatus(
 // Determines whether communication latency should display a warning.
 
 function isLatencyHigh(
-  latency: number | null | undefined
+  latency: number | null | undefined,
 ): boolean {
   if (!isValidNumber(latency) || latency < 0) {
     return false;
@@ -224,7 +274,7 @@ function isLatencyHigh(
 // Returns the appropriate latency status for display.
 
 function getLatencyStatus(
-  latency: number | null | undefined
+  latency: number | null | undefined,
 ): MetricStatus {
   if (!isValidNumber(latency) || latency < 0) {
     return {
@@ -256,7 +306,7 @@ function getLatencyStatus(
 // Checks whether a temperature reading is valid.
 
 function isValidTemperature(
-  temperature: number | null | undefined
+  temperature: number | null | undefined,
 ): temperature is number {
   return isValidNumber(temperature);
 }
@@ -265,9 +315,12 @@ function isValidTemperature(
 
 function isTemperatureOutsideRange(
   temperature: number | null | undefined,
-  beaconType: Beacon['beacon_type']
+  beaconType: Beacon['beacon_type'],
 ): boolean {
-  if (beaconType !== 'M' || !isValidTemperature(temperature)) {
+  if (
+    beaconType !== 'M' ||
+    !isValidTemperature(temperature)
+  ) {
     return false;
   }
 
@@ -281,7 +334,7 @@ function isTemperatureOutsideRange(
 
 function getTemperatureStatus(
   temperature: number | null | undefined,
-  beaconType: Beacon['beacon_type']
+  beaconType: Beacon['beacon_type'],
 ): TemperatureStatus {
   if (!isValidTemperature(temperature)) {
     return {
@@ -326,7 +379,7 @@ function getTemperatureStatus(
 // Returns the appropriate CRC validation status.
 
 function getCrcStatus(
-  crcVerified: boolean | null | undefined
+  crcVerified: boolean | null | undefined,
 ): CrcStatus {
   if (crcVerified === true) {
     return {
@@ -366,7 +419,7 @@ function shortenId(uid: string) {
 function formatValue(
   value: number | null | undefined,
   decimals = 1,
-  unit = ''
+  unit = '',
 ) {
   if (!isValidNumber(value)) {
     return 'N/A';
@@ -377,7 +430,9 @@ function formatValue(
 
 // Formats a timestamp for local display.
 
-function formatTimestamp(timestamp: string | null | undefined) {
+function formatTimestamp(
+  timestamp: string | null | undefined,
+) {
   if (!timestamp) {
     return 'N/A';
   }
@@ -393,7 +448,9 @@ function formatTimestamp(timestamp: string | null | undefined) {
 
 // Formats a date without applying a timezone offset.
 
-function formatDate(dateString: string | null | undefined) {
+function formatDate(
+  dateString: string | null | undefined,
+) {
   if (!dateString) {
     return 'N/A';
   }
@@ -409,7 +466,9 @@ function formatDate(dateString: string | null | undefined) {
 
 // Converts an enum-style status into readable text.
 
-function formatStatus(status: string | null | undefined) {
+function formatStatus(
+  status: string | null | undefined,
+) {
   if (!status) {
     return 'Unknown';
   }
@@ -462,30 +521,38 @@ function TelemetryPanel({
       try {
         const data = await getSatelliteByUid(beacon.satellite_uid);
 
-        if (!cancelled) {
-          if (data) {
-            setSatellite(data);
-            setIsMockSatellite(false);
-          } else if (USE_MOCK_SATELLITE_DATA) {
-            setSatellite(MOCK_SATELLITE);
-            setIsMockSatellite(true);
-          } else {
-            setSatellite(null);
-          }
+        if (cancelled) {
+          return;
+        }
+
+        if (data) {
+          setSatellite(data);
+          setIsMockSatellite(false);
+          return;
+        }
+
+        if (USE_MOCK_SATELLITE_DATA) {
+          setSatellite(MOCK_SATELLITE);
+          setIsMockSatellite(true);
+        } else {
+          setSatelliteError(
+            'No Satellite record was found for this Beacon assignment.',
+          );
         }
       } catch (error) {
-        if (!cancelled) {
-          if (USE_MOCK_SATELLITE_DATA) {
-            setSatellite(MOCK_SATELLITE);
-            setIsMockSatellite(true);
-            setSatelliteError(null);
-          } else {
-            setSatelliteError(
-              error instanceof Error
-                ? error.message
-                : 'Unable to load Satellite information.'
-            );
-          }
+        if (cancelled) {
+          return;
+        }
+
+        if (USE_MOCK_SATELLITE_DATA) {
+          setSatellite(MOCK_SATELLITE);
+          setIsMockSatellite(true);
+        } else {
+          setSatelliteError(
+            error instanceof Error
+              ? error.message
+              : 'Unable to load Satellite information.',
+          );
         }
       } finally {
         if (!cancelled) {
@@ -505,26 +572,34 @@ function TelemetryPanel({
      TELEMETRY DISPLAY VALUES
   ========================================= */
 
-  const batteryPercentage = telemetry?.battery_remaining ?? null;
+  // Only display battery percentages within the valid 0–100 range.
 
-  const batteryWidth = isValidNumber(batteryPercentage)
-    ? `${Math.min(Math.max(batteryPercentage, 0), 100)}%`
+  const batteryPercentage = isValidBatteryPercentage(
+    telemetry?.battery_remaining,
+  )
+    ? telemetry.battery_remaining
+    : null;
+
+  const batteryWidth = batteryPercentage !== null
+    ? `${batteryPercentage}%`
     : '0%';
 
   const batteryLow = isBatteryLow(
     batteryPercentage,
-    telemetry?.battery_charging
+    telemetry?.battery_charging,
   );
 
   const batteryStatus = getBatteryStatus(
     batteryPercentage,
-    telemetry?.battery_charging
+    telemetry?.battery_charging,
   );
+
+  // Only display signal readings within the valid 0–10 range.
 
   const signalQuality = telemetry?.signal_quality ?? null;
 
-  const validSignal = isValidNumber(signalQuality)
-    ? Math.min(Math.max(Math.round(signalQuality), 0), 10)
+  const validSignal = isValidSignalQuality(signalQuality)
+    ? Math.round(signalQuality)
     : null;
 
   const signalPoor = isSignalPoor(signalQuality);
@@ -532,6 +607,8 @@ function TelemetryPanel({
 
   const latencyHigh = isLatencyHigh(telemetry?.latency);
   const latencyStatus = getLatencyStatus(telemetry?.latency);
+
+  // A valid location requires both finite latitude and longitude values.
 
   const hasLocation =
     telemetry?.location_latitude !== null &&
@@ -545,12 +622,12 @@ function TelemetryPanel({
 
   const temperatureStatus = getTemperatureStatus(
     telemetry?.temperature,
-    beacon.beacon_type
+    beacon.beacon_type,
   );
 
   const temperatureOutsideRange = isTemperatureOutsideRange(
     telemetry?.temperature,
-    beacon.beacon_type
+    beacon.beacon_type,
   );
 
   /* =========================================
@@ -582,6 +659,8 @@ function TelemetryPanel({
         aria-label="Asset information"
       >
         <button
+          id="beacon-tab"
+          type="button"
           className={
             activeTab === 'beacon'
               ? 'telemetry-panel__tab telemetry-panel__tab--active'
@@ -590,11 +669,14 @@ function TelemetryPanel({
           onClick={() => setActiveTab('beacon')}
           role="tab"
           aria-selected={activeTab === 'beacon'}
+          aria-controls="beacon-tab-panel"
         >
           Beacon
         </button>
 
         <button
+          id="satellite-tab"
+          type="button"
           className={
             activeTab === 'satellite'
               ? 'telemetry-panel__tab telemetry-panel__tab--active'
@@ -603,6 +685,7 @@ function TelemetryPanel({
           onClick={() => setActiveTab('satellite')}
           role="tab"
           aria-selected={activeTab === 'satellite'}
+          aria-controls="satellite-tab-panel"
         >
           Satellite
         </button>
@@ -615,7 +698,13 @@ function TelemetryPanel({
         ========================================= */}
 
         {activeTab === 'beacon' ? (
-          <div className="telemetry-panel__details">
+          <div
+            id="beacon-tab-panel"
+            className="telemetry-panel__details"
+            role="tabpanel"
+            aria-labelledby="beacon-tab"
+            tabIndex={0}
+          >
 
             {/* BEACON INFORMATION */}
 
@@ -743,7 +832,9 @@ function TelemetryPanel({
                             : ''
                         }`}
                       >
-                        {formatValue(batteryPercentage, 1, '%')}
+                        {batteryPercentage !== null
+                          ? formatValue(batteryPercentage, 1, '%')
+                          : 'N/A'}
                       </strong>
 
                       <div className="telemetry-panel__progress-track">
@@ -1182,7 +1273,13 @@ function TelemetryPanel({
               SATELLITE TAB
           ========================================= */
 
-          <div className="telemetry-panel__details">
+          <div
+            id="satellite-tab-panel"
+            className="telemetry-panel__details"
+            role="tabpanel"
+            aria-labelledby="satellite-tab"
+            tabIndex={0}
+          >
 
             {!beacon.satellite_uid ? (
               <div className="telemetry-panel__empty-state">
@@ -1198,7 +1295,11 @@ function TelemetryPanel({
                 </p>
               </div>
             ) : satelliteLoading ? (
-              <div className="telemetry-panel__empty-state">
+              <div
+                className="telemetry-panel__empty-state"
+                role="status"
+                aria-live="polite"
+              >
                 <div className="telemetry-panel__empty-icon">
                   <SatelliteAltIcon />
                 </div>
@@ -1221,7 +1322,7 @@ function TelemetryPanel({
                   </div>
                 </div>
 
-                <p className="telemetry-panel__error">
+                <p className="telemetry-panel__error" role="alert">
                   {satelliteError}
                 </p>
               </div>

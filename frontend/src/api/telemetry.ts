@@ -1,9 +1,12 @@
 
-const API_BASE_URL = 'http://localhost:3001/api';
+/**
+ * ANT61 Mission Control — Telemetry API
+ *
+ * Defines dashboard API data types and provides functions for retrieving
+ * Beacon, Satellite, telemetry, message and task information.
+ */
 
-// =========================================
-// BEACON LOCATION
-// =========================================
+const API_BASE_URL = 'http://localhost:3001/api';
 
 export interface BeaconLocation {
   uid: string;
@@ -14,10 +17,6 @@ export interface BeaconLocation {
   location_altitude: number | null;
   location_timestamp: string;
 }
-
-// =========================================
-// BEACON
-// =========================================
 
 export interface Beacon {
   uid: string;
@@ -36,61 +35,44 @@ export interface Beacon {
   updated_at?: string | null;
 }
 
-// =========================================
-// BEACON TELEMETRY
-// =========================================
-
 export interface BeaconTelemetry {
   uid: string;
   created_at: string;
   updated_at: string;
   beacon_uid: string;
 
-  // Power
   battery_charging: boolean;
   battery_remaining: number | null;
 
-  // Firmware
   firmware_version: string | null;
 
-  // Linear acceleration
   imu_acc_precision: number | null;
   imu_acc_x: number | null;
   imu_acc_y: number | null;
   imu_acc_z: number | null;
 
-  // Angular velocity
   imu_rot_precision: number | null;
   imu_rot_x: number | null;
   imu_rot_y: number | null;
   imu_rot_z: number | null;
 
-  // Communication
   latency: number | null;
 
-  // Location
   location_altitude: number | null;
   location_latitude: number | null;
   location_longitude: number | null;
   location_precision: number | null;
   location_timestamp: string;
 
-  // Orientation
   orientation_precision: number | null;
   orientation_x: number | null;
   orientation_y: number | null;
 
-  // Signal and environment
   signal_quality: number | null;
   temperature: number | null;
 
-  // Data integrity
   crc_verified: boolean;
 }
-
-// =========================================
-// SATELLITE
-// =========================================
 
 export interface Satellite {
   uid: string;
@@ -112,10 +94,6 @@ export interface Satellite {
   satcat_id: string | null;
 }
 
-// =========================================
-// MESSAGE
-// =========================================
-
 export type MessageDirection = 'upstream' | 'downstream';
 
 export type MessageCurrentNode =
@@ -132,27 +110,21 @@ export interface Message {
   updated_at: string;
   beacon_uid: string;
 
-  // Message identification
   custom_id: string | number | null;
 
-  // Direction and payload
   direction: MessageDirection;
   payload_crc: string | number | null;
   payload_length: number;
   payload_string: string | null;
   payload_bytes: string | null;
 
-  // Data integrity
   whole_crc_validated: boolean;
 
-  // Message information
   duplicate_amount: number;
   killed: boolean;
 
-  // Current delivery position
   current_node: MessageCurrentNode;
 
-  // Delivery progress
   mission_control_progress: number;
   ant61_cloud_progress: number;
   relay_ground_station_progress: number;
@@ -160,10 +132,6 @@ export interface Message {
   beacon_node_progress: number;
   obc_progress: number;
 }
-
-// =========================================
-// MESSAGE EVENT HISTORY
-// =========================================
 
 export interface MessageEvent {
   message_uuid: string;
@@ -176,10 +144,6 @@ export interface MessageEvent {
   type_id: number;
 }
 
-// =========================================
-// OBC RESET TASK
-// =========================================
-
 export interface OBCResetRequest {
   beaconUid: string;
 }
@@ -189,11 +153,6 @@ export interface OBCResetResponse {
   operationId: string;
 }
 
-// =========================================
-// TASK RESULT
-// =========================================
-
-// A downstream response received after a task is processed.
 export interface TaskResult {
   uid: string;
   created_at: string;
@@ -205,20 +164,13 @@ export interface TaskResult {
   task_type: number;
 }
 
-// =========================================
-// API RESPONSE TYPES
-// =========================================
-
 interface APIResponse<T> {
   success: boolean;
   data: T;
   message?: string;
 }
 
-// =========================================
-// API RESPONSE HANDLER
-// =========================================
-
+// Handles HTTP requests and reports unsuccessful responses.
 async function fetchAPI<T>(
   url: string,
   options?: RequestInit
@@ -229,33 +181,54 @@ async function fetchAPI<T>(
     let message = `API request failed (${response.status}).`;
 
     try {
-      const errorData = await response.json();
+      const errorData: unknown = await response.json();
 
-      if (errorData.message) {
+      if (
+        typeof errorData === 'object' &&
+        errorData !== null &&
+        'message' in errorData &&
+        typeof errorData.message === 'string'
+      ) {
         message = errorData.message;
       }
     } catch {
-      // Use the default error message if no JSON response exists.
+      message = `API request failed (${response.status}).`;
     }
 
     throw new Error(message);
   }
 
-  return response.json();
+  return (await response.json()) as T;
 }
 
-// =========================================
-// BEACON API FUNCTIONS
-// =========================================
+// Retrieves data from an API response wrapped in a success and data object.
+async function fetchAPIData<T>(
+  url: string,
+  options?: RequestInit
+): Promise<T> {
+  const response = await fetchAPI<APIResponse<T>>(url, options);
 
-// Retrieve all Beacon locations
+  if (!response.success) {
+    throw new Error(
+      response.message || 'The API reported that the request failed.'
+    );
+  }
+
+  if (response.data === undefined || response.data === null) {
+    throw new Error('The API response did not contain any data.');
+  }
+
+  return response.data;
+}
+
+// Retrieves all Beacon locations.
 export async function getBeaconLocations(): Promise<Beacon[]> {
   return fetchAPI<Beacon[]>(
     `${API_BASE_URL}/telemetry/locations`
   );
 }
 
-// Retrieve one Beacon's complete details
+// Retrieves one Beacon's complete details.
 export async function getBeaconByUid(
   beaconUid: string
 ): Promise<Beacon> {
@@ -264,11 +237,7 @@ export async function getBeaconByUid(
   );
 }
 
-// =========================================
-// BEACON TELEMETRY API FUNCTIONS
-// =========================================
-
-// Retrieve the latest telemetry record for one Beacon
+// Retrieves the latest telemetry record for one Beacon.
 export async function getLatestBeaconTelemetry(
   beaconUid: string
 ): Promise<BeaconTelemetry> {
@@ -277,13 +246,17 @@ export async function getLatestBeaconTelemetry(
   );
 }
 
-// Retrieve telemetry history for one Beacon
+// Retrieves telemetry history for one Beacon.
 export async function getBeaconTelemetryHistory(
   beaconUid: string,
   limit = 20
 ): Promise<BeaconTelemetry[]> {
+  const requestedLimit = Number.isFinite(limit)
+    ? Math.floor(limit)
+    : 20;
+
   const safeLimit = Math.min(
-    Math.max(Math.floor(limit), 1),
+    Math.max(requestedLimit, 1),
     100
   );
 
@@ -292,11 +265,7 @@ export async function getBeaconTelemetryHistory(
   );
 }
 
-// =========================================
-// SATELLITE API FUNCTIONS
-// =========================================
-
-// Retrieve one Satellite's details
+// Retrieves one Satellite's details.
 export async function getSatelliteByUid(
   satelliteUid: string
 ): Promise<Satellite> {
@@ -305,39 +274,23 @@ export async function getSatelliteByUid(
   );
 }
 
-// =========================================
-// MESSAGE API FUNCTIONS
-// =========================================
-
-// Retrieve all messages belonging to one Beacon
+// Retrieves all messages belonging to one Beacon.
 export async function getMessagesByBeacon(
   beaconUid: string
 ): Promise<Message[]> {
-  const response = await fetchAPI<APIResponse<Message[]>>(
+  return fetchAPIData<Message[]>(
     `${API_BASE_URL}/messages/beacon/${encodeURIComponent(beaconUid)}`
   );
-
-  return response.data;
 }
 
-// =========================================
-// MESSAGE EVENT HISTORY API FUNCTIONS
-// =========================================
-
-// Retrieve the event history for one Message
+// Retrieves the event history for one Message.
 export async function getMessageEventHistory(
   messageUid: string
 ): Promise<MessageEvent[]> {
-  const response = await fetchAPI<APIResponse<MessageEvent[]>>(
+  return fetchAPIData<MessageEvent[]>(
     `${API_BASE_URL}/message-status/${encodeURIComponent(messageUid)}`
   );
-
-  return response.data;
 }
-
-// =========================================
-// SEND UPSTREAM MESSAGE
-// =========================================
 
 export interface SendMessageRequest {
   beaconUid: string;
@@ -349,11 +302,11 @@ export interface SendMessageResponse {
   uid: string;
 }
 
-// Send a new upstream message to a Beacon
+// Sends a new upstream message to a Beacon.
 export async function sendMessage(
   message: SendMessageRequest
 ): Promise<SendMessageResponse> {
-  const response = await fetchAPI<APIResponse<SendMessageResponse>>(
+  return fetchAPIData<SendMessageResponse>(
     `${API_BASE_URL}/messages`,
     {
       method: 'POST',
@@ -363,20 +316,13 @@ export async function sendMessage(
       body: JSON.stringify(message),
     }
   );
-
-  return response.data;
 }
 
-// =========================================
-// SEND UPSTREAM OBC RESET TASK
-// =========================================
-
-// Submit an OBC Reset task to a Beacon.
-// This confirms task submission, not task completion.
+// Submits an OBC Reset task without implying that the reset has completed.
 export async function sendOBCReset(
   request: OBCResetRequest
 ): Promise<OBCResetResponse> {
-  const response = await fetchAPI<APIResponse<OBCResetResponse>>(
+  return fetchAPIData<OBCResetResponse>(
     `${API_BASE_URL}/tasks/obc-reset`,
     {
       method: 'POST',
@@ -386,6 +332,4 @@ export async function sendOBCReset(
       body: JSON.stringify(request),
     }
   );
-
-  return response.data;
 }

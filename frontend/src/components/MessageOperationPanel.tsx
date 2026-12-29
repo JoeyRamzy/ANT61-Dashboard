@@ -1,4 +1,30 @@
 
+/**
+ * MessageOperationPanel.tsx
+ *
+ * Purpose:
+ * Displays and manages message operations for the currently selected Beacon.
+ *
+ * Responsibilities:
+ * - Display incoming (downstream) and outgoing (upstream) messages.
+ * - Display message history and delivery progress.
+ * - Display message event timelines.
+ * - Manage unseen incoming messages and notification preferences.
+ * - Submit upstream messages and OBC reset tasks.
+ * - Display task results and live task updates.
+ * - Allow resizing of the Downstream and Upstream sections.
+ *
+ * Notes:
+ * - Live message updates are managed by Dashboard.tsx.
+ * - This component manages its own task-result WebSocket subscription.
+ * - Notification controls are only displayed when unseen incoming
+ *   messages exist for the selected Beacon.
+ */
+
+// =========================================
+// IMPORTS
+// =========================================
+
 import {
   useEffect,
   useId,
@@ -30,6 +56,10 @@ import { useSubmittedTasks } from '../Context/SubmittedTasksContext';
 
 import './MessageOperationPanel.css';
 
+// =========================================
+// INTERFACES AND TYPES
+// =========================================
+
 interface OpenMessageRequest {
   messageUid: string;
   requestId: number;
@@ -47,6 +77,7 @@ interface MessageOperationPanelProps {
 
 type DownstreamTab = 'incoming' | 'history' | 'taskResults';
 type UpstreamTab = 'messages' | 'tasks';
+type HistoryDirectionFilter = 'both' | 'downstream' | 'upstream';
 type ConnectionStatus = 'connecting' | 'live' | 'offline';
 
 interface TaskResult {
@@ -76,6 +107,10 @@ interface TooltipPosition {
   left: number;
 }
 
+// =========================================
+// CONSTANTS
+// =========================================
+
 const WEBSOCKET_URL = 'ws://localhost:3001/ws/messages';
 
 const progressStages = [
@@ -103,6 +138,7 @@ function InfoTooltip({ label, content }: InfoTooltipProps) {
     left: -9999,
   });
 
+  // Clear any pending tooltip close timer.
   function clearCloseTimer() {
     if (closeTimerRef.current) {
       clearTimeout(closeTimerRef.current);
@@ -110,21 +146,25 @@ function InfoTooltip({ label, content }: InfoTooltipProps) {
     }
   }
 
+  // Open the tooltip and cancel any pending close.
   function openTooltip() {
     clearCloseTimer();
     setIsOpen(true);
   }
 
+  // Delay closing so the user can move their pointer into the tooltip.
   function scheduleClose() {
     clearCloseTimer();
     closeTimerRef.current = setTimeout(() => setIsOpen(false), 200);
   }
 
+  // Close the tooltip immediately.
   function closeTooltip() {
     clearCloseTimer();
     setIsOpen(false);
   }
 
+  // Position the tooltip relative to its trigger button.
   useEffect(() => {
     if (!isOpen) return;
 
@@ -170,6 +210,7 @@ function InfoTooltip({ label, content }: InfoTooltipProps) {
     };
   }, [isOpen]);
 
+  // Clear the timer when the tooltip is unmounted.
   useEffect(() => {
     return () => clearCloseTimer();
   }, []);
@@ -190,7 +231,10 @@ function InfoTooltip({ label, content }: InfoTooltipProps) {
         onKeyDown={(event) => {
           if (event.key === 'Escape') closeTooltip();
         }}
-        onClick={() => setIsOpen((previous) => !previous)}
+        onClick={() => {
+          clearCloseTimer();
+          setIsOpen((previous) => !previous);
+        }}
       >
         <span aria-hidden="true">i</span>
       </button>
@@ -267,6 +311,7 @@ function startOfWeek(date: Date): Date {
   return result;
 }
 
+// Group messages into date-based sections.
 function groupMessagesByDate(messages: Message[]): MessageDateGroup[] {
   const today = startOfDay(new Date());
 
@@ -334,6 +379,7 @@ function groupMessagesByDate(messages: Message[]): MessageDateGroup[] {
     }));
 }
 
+// Merge messages by UID while keeping the newest available version.
 function mergeMessages(
   existingMessages: Message[],
   incomingMessages: Message[]
@@ -370,6 +416,7 @@ function mergeMessages(
   );
 }
 
+// Merge task results by UID and sort newest first.
 function mergeTaskResults(
   existing: TaskResult[],
   incoming: TaskResult[]
@@ -408,6 +455,9 @@ function MessageOperationPanel({
     useState<DownstreamTab>('incoming');
 
   const [showAllIncoming, setShowAllIncoming] = useState(true);
+
+  const [historyDirectionFilter, setHistoryDirectionFilter] =
+    useState<HistoryDirectionFilter>('both');
 
   const [activeUpstreamTab, setActiveUpstreamTab] =
     useState<UpstreamTab>('messages');
@@ -468,12 +518,14 @@ function MessageOperationPanel({
   // RESIZE HANDLERS
   // =========================================
 
+  // Begin resizing the Downstream and Upstream sections.
   function handleResizeStart(event: ReactPointerEvent<HTMLDivElement>) {
     event.preventDefault();
     isResizing.current = true;
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
+  // Update the Upstream section height while dragging.
   function handleResizeMove(event: ReactPointerEvent<HTMLDivElement>) {
     if (!isResizing.current || !panelRef.current) return;
 
@@ -500,10 +552,12 @@ function MessageOperationPanel({
     setUpstreamSize(Math.min(65, Math.max(20, percentage)));
   }
 
+  // Finish resizing.
   function handleResizeEnd() {
     isResizing.current = false;
   }
 
+  // Allow keyboard users to resize the sections.
   function handleResizeKeyboard(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === 'ArrowUp') {
       event.preventDefault();
@@ -738,12 +792,23 @@ function MessageOperationPanel({
     unseenMessageIds.includes(message.uid)
   );
 
+  // Determine whether this Beacon currently has unseen incoming messages.
+  const hasUnseenNotifications = unseenIncomingMessages.length > 0;
+
   const visibleIncomingMessages = showAllIncoming
     ? downstreamMessages
     : unseenIncomingMessages;
 
   const incomingGroups = groupMessagesByDate(visibleIncomingMessages);
-  const historyGroups = groupMessagesByDate(messages);
+
+  // Apply the selected direction filter to Message History.
+  const filteredHistoryMessages = messages.filter((message) => {
+    if (historyDirectionFilter === 'both') return true;
+
+    return message.direction === historyDirectionFilter;
+  });
+
+  const historyGroups = groupMessagesByDate(filteredHistoryMessages);
 
   const beaconSubmittedTasks = submittedTasks.filter(
     (task) => task.beaconUid === beacon.uid
@@ -760,6 +825,7 @@ function MessageOperationPanel({
   // TAB CONTROLS
   // =========================================
 
+  // Toggle an individual date group.
   function handleToggleDateGroup(groupKey: string) {
     setCollapsedDateGroups((previous) => ({
       ...previous,
@@ -767,12 +833,14 @@ function MessageOperationPanel({
     }));
   }
 
+  // Mark every currently unseen incoming message as seen.
   function handleMarkAllIncomingSeen() {
     unseenIncomingMessages.forEach((message) => {
       onMessageSeen(beacon.uid, message.uid);
     });
   }
 
+  // Expand or collapse an incoming message.
   function handleToggleIncomingMessage(message: Message) {
     if (expandedMessageUid === message.uid) {
       setExpandedMessageUid(null);
@@ -791,6 +859,7 @@ function MessageOperationPanel({
     }
   }
 
+  // Expand a history message and load its event timeline.
   async function handleToggleHistoryMessage(message: Message) {
     if (expandedMessageUid === message.uid) {
       eventRequestId.current += 1;
@@ -841,6 +910,7 @@ function MessageOperationPanel({
     }
   }
 
+  // Change the active Downstream tab and clear expanded message details.
   function handleTabChange(tab: DownstreamTab) {
     eventRequestId.current += 1;
 
@@ -851,6 +921,7 @@ function MessageOperationPanel({
     setLoadingEvents(false);
   }
 
+  // Change the active Upstream tab.
   function handleUpstreamTabChange(tab: UpstreamTab) {
     setActiveUpstreamTab(tab);
   }
@@ -859,6 +930,7 @@ function MessageOperationPanel({
   // SEND UPSTREAM MESSAGE
   // =========================================
 
+  // Validate and submit an upstream message.
   async function handleSendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -922,6 +994,7 @@ function MessageOperationPanel({
   // SUBMIT OBC RESET TASK WITH SAFEGUARD
   // =========================================
 
+  // Submit an OBC Reset after two explicit confirmation steps.
   async function handleOBCReset() {
     const confirmed = window.confirm(
       `You are about to submit an OBC Reset task to ${beacon.alias || 'this Beacon'}.\n\nThis is a real device command. Continue?`
@@ -987,6 +1060,7 @@ function MessageOperationPanel({
   // MESSAGE INFORMATION
   // =========================================
 
+  // Render the technical details and delivery progress of a message.
   function renderMessageInformation(message: Message) {
     const isUpstream = message.direction === 'upstream';
 
@@ -1176,6 +1250,7 @@ function MessageOperationPanel({
   // MESSAGE EVENT TIMELINE
   // =========================================
 
+  // Render the event history for an expanded message.
   function renderMessageTimeline() {
     if (loadingEvents) {
       return (
@@ -1255,6 +1330,7 @@ function MessageOperationPanel({
   // MESSAGE SUMMARY
   // =========================================
 
+  // Render a message card and its expandable details.
   function renderMessageSummary(message: Message) {
     const isExpanded = expandedMessageUid === message.uid;
     const isUpstream = message.direction === 'upstream';
@@ -1342,6 +1418,7 @@ function MessageOperationPanel({
   // DATE-GROUPED MESSAGE LIST
   // =========================================
 
+  // Render messages grouped by their creation date.
   function renderMessageGroups(
     groups: MessageDateGroup[],
     emptyMessage: string
@@ -1402,6 +1479,7 @@ function MessageOperationPanel({
   // TASK RESULT LIST
   // =========================================
 
+  // Render pending tasks and received task results.
   function renderTaskResults() {
     if (pendingTasks.length === 0 && taskResults.length === 0) {
       return (
@@ -1585,6 +1663,7 @@ function MessageOperationPanel({
   // UPSTREAM MESSAGE COMPOSER
   // =========================================
 
+  // Render the upstream message submission form.
   function renderMessageComposer() {
     return (
       <div className="message-operation-panel__upstream-content">
@@ -1663,6 +1742,7 @@ function MessageOperationPanel({
   // UPSTREAM TASK OPERATIONS
   // =========================================
 
+  // Render available task operations for the selected Beacon.
   function renderTaskOperations() {
     return (
       <div className="message-operation-panel__upstream-content">
@@ -1806,20 +1886,22 @@ function MessageOperationPanel({
         </div>
 
         <div className="message-operation-panel__header-actions">
-          <label className="message-operation-panel__notification-toggle">
-            <span>NOTIFICATIONS</span>
+          {hasUnseenNotifications && (
+            <label className="message-operation-panel__notification-toggle">
+              <span>NOTIFICATIONS</span>
 
-            <input
-              type="checkbox"
-              checked={notificationEnabled}
-              onChange={(event) =>
-                onNotificationEnabledChange(event.target.checked)
-              }
-              aria-label="Toggle notifications for this Beacon"
-            />
+              <input
+                type="checkbox"
+                checked={notificationEnabled}
+                onChange={(event) =>
+                  onNotificationEnabledChange(event.target.checked)
+                }
+                aria-label="Toggle notifications for this Beacon"
+              />
 
-            <span className="message-operation-panel__toggle-slider" />
-          </label>
+              <span className="message-operation-panel__toggle-slider" />
+            </label>
+          )}
 
           <div className="message-operation-panel__connection">
             <span
@@ -1836,8 +1918,6 @@ function MessageOperationPanel({
           </div>
         </div>
       </header>
-
-      {/* DOWNSTREAM */}
 
       <section className="message-operation-panel__downstream">
         <div className="message-operation-panel__section-header">
@@ -1905,44 +1985,49 @@ function MessageOperationPanel({
             </div>
           ) : activeTab === 'incoming' ? (
             <>
-              <div className="message-operation-panel__incoming-toolbar">
-                <div className="message-operation-panel__incoming-view-label">
-                  <strong>
-                    {showAllIncoming ? 'ALL INCOMING MESSAGES' : 'UNSEEN MESSAGES'}
-                  </strong>
-                  <span>
-                    {showAllIncoming
-                      ? `${downstreamMessages.length} total`
-                      : `${visibleIncomingMessages.length} unseen`}
-                  </span>
-                </div>
+              {hasUnseenNotifications && (
+                <div className="message-operation-panel__incoming-toolbar">
+                  <div className="message-operation-panel__incoming-view-label">
+                    <strong>
+                      {showAllIncoming ? 'ALL INCOMING MESSAGES' : 'UNSEEN MESSAGES'}
+                    </strong>
 
-                <div className="message-operation-panel__incoming-actions">
-                  <button
-                    type="button"
-                    className="message-operation-panel__mark-all-seen"
-                    onClick={handleMarkAllIncomingSeen}
-                    disabled={unseenIncomingMessages.length === 0}
-                    title="Mark every currently unseen incoming message as seen"
-                  >
-                    MARK ALL SEEN
-                    <span>{unseenIncomingMessages.length}</span>
-                  </button>
+                    <span>
+                      {showAllIncoming
+                        ? `${downstreamMessages.length} total`
+                        : `${visibleIncomingMessages.length} unseen`}
+                    </span>
+                  </div>
 
-                  <label className="message-operation-panel__see-all-toggle">
-                    <span>SEE ALL</span>
-                    <input
-                      type="checkbox"
-                      checked={showAllIncoming}
-                      onChange={(event) =>
-                        setShowAllIncoming(event.target.checked)
-                      }
-                      aria-label="Show all incoming messages"
-                    />
-                    <span className="message-operation-panel__see-all-slider" />
-                  </label>
+                  <div className="message-operation-panel__incoming-actions">
+                    <button
+                      type="button"
+                      className="message-operation-panel__mark-all-seen"
+                      onClick={handleMarkAllIncomingSeen}
+                      disabled={unseenIncomingMessages.length === 0}
+                      title="Mark every currently unseen incoming message as seen"
+                    >
+                      MARK ALL SEEN
+                      <span>{unseenIncomingMessages.length}</span>
+                    </button>
+
+                    <label className="message-operation-panel__see-all-toggle">
+                      <span>SEE ALL NOTIF</span>
+
+                      <input
+                        type="checkbox"
+                        checked={showAllIncoming}
+                        onChange={(event) =>
+                          setShowAllIncoming(event.target.checked)
+                        }
+                        aria-label="Show all incoming messages"
+                      />
+
+                      <span className="message-operation-panel__see-all-slider" />
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {renderMessageGroups(
                 incomingGroups,
@@ -1952,15 +2037,59 @@ function MessageOperationPanel({
               )}
             </>
           ) : (
-            renderMessageGroups(
-              historyGroups,
-              'No message history available.'
-            )
+            <>
+              <div
+                className="message-operation-panel__tabs"
+                role="group"
+                aria-label="Filter message history by direction"
+              >
+                <button
+                  type="button"
+                  className={`message-operation-panel__tab ${
+                    historyDirectionFilter === 'both' ? 'active' : ''
+                  }`}
+                  aria-pressed={historyDirectionFilter === 'both'}
+                  onClick={() => setHistoryDirectionFilter('both')}
+                >
+                  Both
+                  <span>{messages.length}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`message-operation-panel__tab ${
+                    historyDirectionFilter === 'downstream' ? 'active' : ''
+                  }`}
+                  aria-pressed={historyDirectionFilter === 'downstream'}
+                  onClick={() => setHistoryDirectionFilter('downstream')}
+                >
+                  Downstream
+                  <span>{downstreamMessages.length}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`message-operation-panel__tab ${
+                    historyDirectionFilter === 'upstream' ? 'active' : ''
+                  }`}
+                  aria-pressed={historyDirectionFilter === 'upstream'}
+                  onClick={() => setHistoryDirectionFilter('upstream')}
+                >
+                  Upstream
+                  <span>{upstreamMessages.length}</span>
+                </button>
+              </div>
+
+              {renderMessageGroups(
+                historyGroups,
+                historyDirectionFilter === 'both'
+                  ? 'No message history available.'
+                  : `No ${historyDirectionFilter} messages available.`
+              )}
+            </>
           )}
         </div>
       </section>
-
-      {/* RESIZE HANDLE */}
 
       <div
         className="message-operation-panel__resize-handle"
@@ -1979,8 +2108,6 @@ function MessageOperationPanel({
         onLostPointerCapture={handleResizeEnd}
         onKeyDown={handleResizeKeyboard}
       />
-
-      {/* UPSTREAM */}
 
       <section className="message-operation-panel__upstream">
         <div className="message-operation-panel__section-header">

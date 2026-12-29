@@ -1,3 +1,6 @@
+/* =========================================
+   NOTIFICATION CONTAINER
+========================================= */
 
 .notification-container {
   position: absolute;
@@ -14,6 +17,10 @@
 
   pointer-events: none;
 }
+
+/* =========================================
+   NOTIFICATION HEADER
+========================================= */
 
 .notification-container__header {
   display: flex;
@@ -72,6 +79,15 @@
   color: #ffffff;
 }
 
+.notification-container__clear:focus-visible {
+  outline: 2px solid #fca5a5;
+  outline-offset: 3px;
+}
+
+/* =========================================
+   NOTIFICATION LIST
+========================================= */
+
 .notification-container__list {
   display: flex;
   flex-direction: column;
@@ -83,17 +99,17 @@
   pointer-events: auto;
 }
 
+/* =========================================
+   NOTIFICATION CARD
+========================================= */
+
 .notification-card {
   position: relative;
 
   display: flex;
-  align-items: flex-start;
-  gap: calc(12px * var(--dashboard-interface-scale, 1));
+  align-items: stretch;
 
-  padding: calc(14px * var(--dashboard-interface-scale, 1))
-    calc(38px * var(--dashboard-interface-scale, 1))
-    calc(14px * var(--dashboard-interface-scale, 1))
-    calc(14px * var(--dashboard-interface-scale, 1));
+  min-width: 0;
 
   border: 1px solid rgba(248, 113, 113, 0.55);
   border-left: 4px solid #ef4444;
@@ -103,24 +119,58 @@
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
 
   color: #ffffff;
-  cursor: pointer;
 
   transition:
     background 0.2s ease,
-    transform 0.2s ease,
-    border-color 0.2s ease;
+    border-color 0.2s ease,
+    transform 0.2s ease;
 }
 
 .notification-card:hover {
   background: #481d20;
   border-color: #f87171;
-  transform: translateY(-2px);
 }
 
-.notification-card:focus-visible {
+.notification-card:focus-within {
   outline: 2px solid #fca5a5;
   outline-offset: 3px;
 }
+
+/* =========================================
+   NOTIFICATION OPEN BUTTON
+========================================= */
+
+.notification-card__open {
+  display: flex;
+  align-items: flex-start;
+  gap: calc(12px * var(--dashboard-interface-scale, 1));
+
+  flex: 1;
+  min-width: 0;
+
+  padding: calc(14px * var(--dashboard-interface-scale, 1))
+    calc(8px * var(--dashboard-interface-scale, 1))
+    calc(14px * var(--dashboard-interface-scale, 1))
+    calc(14px * var(--dashboard-interface-scale, 1));
+
+  border: none;
+  border-radius: 7px 0 0 7px;
+  background: transparent;
+
+  color: inherit;
+  text-align: left;
+
+  cursor: pointer;
+}
+
+.notification-card__open:focus-visible {
+  outline: 2px solid #fca5a5;
+  outline-offset: -3px;
+}
+
+/* =========================================
+   NOTIFICATION INDICATOR
+========================================= */
 
 .notification-card__indicator {
   display: flex;
@@ -139,6 +189,10 @@
   background: #ef4444;
   box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
 }
+
+/* =========================================
+   NOTIFICATION CONTENT
+========================================= */
 
 .notification-card__content {
   display: flex;
@@ -172,6 +226,10 @@
   font-size: calc(10px * var(--dashboard-text-scale, 1));
 }
 
+/* =========================================
+   DISMISS BUTTON
+========================================= */
+
 .notification-card__dismiss {
   position: absolute;
   top: 8px;
@@ -198,6 +256,11 @@
 .notification-card__dismiss:hover {
   background: rgba(255, 255, 255, 0.1);
   color: #ffffff;
+}
+
+.notification-card__dismiss:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
 }
 
 /* =========================================
@@ -266,7 +329,7 @@ html[data-dashboard-high-contrast='true'] .notification-card__dismiss:hover {
   color: #240e10;
 }
 
-html[data-dashboard-high-contrast='true'] .notification-card:focus-visible {
+html[data-dashboard-high-contrast='true'] .notification-card:focus-within {
   outline: 3px solid #ffffff;
   outline-offset: 3px;
 }
@@ -289,7 +352,8 @@ html[data-dashboard-colour-blind-friendly='true'] .notification-card__indicator 
    REDUCED ANIMATIONS
 ========================================= */
 
-html[data-dashboard-reduce-animations='true'] .notification-card {
+html[data-dashboard-reduce-animations='true'] .notification-card,
+html[data-dashboard-reduce-animations='true'] .notification-card__open {
   transition: none;
 }
 
@@ -305,6 +369,7 @@ html[data-dashboard-reduce-animations='true'] .notification-card:hover {
   .notification-container {
     right: 12px;
     bottom: 12px;
+
     width: min(340px, calc(100% - 24px));
   }
 }
@@ -314,8 +379,9 @@ html[data-dashboard-reduce-animations='true'] .notification-card:hover {
 ========================================= */
 
 @media (prefers-reduced-motion: reduce) {
-  .notification-card {
-    transition: none;
+  .notification-card,
+  .notification-card__open {
+    transition: none !important;
   }
 
   .notification-card:hover {

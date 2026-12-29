@@ -1,4 +1,15 @@
 
+/*
+ * Dashboard Layout Styles
+ *
+ * Controls the main dashboard layout, including the map,
+ * Beacon panel, Telemetry panel, Message Operations panel,
+ * draggable resize handles, and collapsible studio panels.
+ *
+ * Also handles responsive layouts, accessibility settings,
+ * and reduced-motion preferences.
+ */
+
 /* =========================================
    DASHBOARD BASE
 ========================================= */
@@ -14,11 +25,12 @@
   margin: 0;
   padding: 0;
 
-  background-color: #111318;
+  background-color: var(--dashboard-bg, #111318);
 }
 
+/* Maintain the dashboard background when a Beacon is selected. */
 .dashboard--selected {
-  background-color: #111318;
+  background-color: var(--dashboard-bg, #111318);
 }
 
 /* =========================================
@@ -43,6 +55,7 @@
    PANEL TRANSITIONS
 ========================================= */
 
+/* Animate Beacon panel positioning when the studio layout changes. */
 .dashboard .beacon-panel {
   transition:
     top 300ms ease,
@@ -58,6 +71,7 @@
    MAP — SELECTED STUDIO LAYOUT
 ========================================= */
 
+/* Position the map in the upper-left studio section. */
 .dashboard--selected .dashboard__map {
   top: 0;
   left: 0;
@@ -73,6 +87,7 @@
    MISSION CONTROL — PANEL B
 ========================================= */
 
+/* Position Message Operations on the right side of the dashboard. */
 .dashboard--selected .dashboard__mission {
   position: absolute;
 
@@ -94,6 +109,7 @@
    BEACON PANEL — LEFT SIDE OF PANEL A
 ========================================= */
 
+/* Position the Beacon directory beneath the map. */
 .dashboard--selected .beacon-panel {
   position: absolute !important;
 
@@ -119,6 +135,7 @@
    TELEMETRY PANEL — RIGHT SIDE OF PANEL A
 ========================================= */
 
+/* Position Telemetry between the Beacon and Mission Control panels. */
 .dashboard--selected .dashboard__telemetry {
   position: absolute;
 
@@ -148,6 +165,7 @@
    REMOVE FLOATING CARD APPEARANCE
 ========================================= */
 
+/* Give the selected studio panels a continuous, edge-to-edge appearance. */
 .dashboard--selected .mission-panel,
 .dashboard--selected .telemetry-panel,
 .dashboard--selected .beacon-panel {
@@ -159,6 +177,7 @@
    RESIZE HANDLES
 ========================================= */
 
+/* Shared styling for draggable panel dividers. */
 .dashboard__resize-handle {
   position: absolute;
   z-index: 30;
@@ -178,6 +197,7 @@
 
 /* PANEL A — HORIZONTAL HANDLE */
 
+/* Separates the map from the lower Beacon and Telemetry panels. */
 .dashboard__resize-handle--horizontal {
   top: calc(var(--studio-map-height, 53%) - 5px);
   left: 0;
@@ -188,6 +208,7 @@
   cursor: ns-resize;
 }
 
+/* Horizontal divider indicator. */
 .dashboard__resize-handle--horizontal span {
   width: 48px;
   height: 4px;
@@ -203,6 +224,7 @@
 
 /* PANEL C — BEACON / TELEMETRY HANDLE */
 
+/* Separates the Beacon directory from Telemetry. */
 .dashboard__resize-handle--beacon {
   top: var(--studio-map-height, 53%);
   left: calc(var(--studio-beacon-width, 22%) - 5px);
@@ -215,6 +237,7 @@
 
 /* PANEL B — MISSION CONTROL HANDLE */
 
+/* Separates Message Operations from the rest of the dashboard. */
 .dashboard__resize-handle--mission {
   top: 0;
   left: calc(100% - var(--studio-mission-width, 20%) - 5px);
@@ -227,6 +250,7 @@
 
 /* VERTICAL HANDLE INDICATOR */
 
+/* Vertical divider indicator. */
 .dashboard__resize-handle--vertical span {
   width: 4px;
   height: 48px;
@@ -242,12 +266,13 @@
 
 /* HOVER FEEDBACK */
 
+/* Highlight the divider when the operator hovers over it. */
 .dashboard__resize-handle:hover {
   background: rgba(242, 205, 88, 0.08);
 }
 
 .dashboard__resize-handle:hover span {
-  background: #f2cd58;
+  background: var(--dashboard-accent, #f2cd58);
 }
 
 .dashboard__resize-handle--horizontal:hover span {
@@ -262,20 +287,24 @@
    ACTIVE RESIZING
 ========================================= */
 
+/* Indicate that the dashboard is currently being resized. */
 .dashboard--resizing {
   cursor: grabbing;
 }
 
+/* Prevent text selection while dragging panels. */
 .dashboard--resizing,
 .dashboard--resizing * {
   user-select: none !important;
   -webkit-user-select: none !important;
 }
 
+/* Prevent map interactions from interfering with panel resizing. */
 .dashboard--resizing .dashboard__map {
   pointer-events: none;
 }
 
+/* Disable panel transitions while actively dragging. */
 .dashboard--resizing .dashboard__map,
 .dashboard--resizing .beacon-panel,
 .dashboard--resizing .dashboard__mission,
@@ -283,23 +312,27 @@
   transition: none !important;
 }
 
+/* Highlight resize indicators during an active drag. */
 .dashboard--resizing .dashboard__resize-handle span {
-  background: #f2cd58;
+  background: var(--dashboard-accent, #f2cd58);
 }
 
 /* =========================================
    COLLAPSE PANEL A
 ========================================= */
 
+/* Expand the map to occupy the entire dashboard height. */
 .dashboard--panel-a-collapsed .dashboard__map {
   height: 100% !important;
 }
 
+/* Hide the Beacon and Telemetry panels when Panel A is collapsed. */
 .dashboard--panel-a-collapsed .beacon-panel,
 .dashboard--panel-a-collapsed .dashboard__telemetry {
   display: none !important;
 }
 
+/* Hide resize handles belonging to the collapsed section. */
 .dashboard--panel-a-collapsed .dashboard__resize-handle--horizontal,
 .dashboard--panel-a-collapsed .dashboard__resize-handle--beacon {
   display: none;
@@ -309,10 +342,12 @@
    COLLAPSE PANEL B
 ========================================= */
 
+/* Hide Message Operations when Panel B is collapsed. */
 .dashboard--panel-b-collapsed .dashboard__mission {
   display: none !important;
 }
 
+/* Allow the map to use the full dashboard width. */
 .dashboard--panel-b-collapsed .dashboard__map {
   width: 100% !important;
 }
@@ -321,6 +356,7 @@
    COLLAPSE PANEL B — TELEMETRY EXPANSION
 ========================================= */
 
+/* Expand Telemetry into the space previously occupied by Mission Control. */
 .dashboard--selected.dashboard--panel-b-collapsed
 .dashboard__telemetry {
   left: var(--studio-beacon-width, 22%) !important;
@@ -333,6 +369,7 @@
   max-width: none !important;
 }
 
+/* Hide the Mission Control resize handle when Panel B is collapsed. */
 .dashboard--panel-b-collapsed .dashboard__resize-handle--mission {
   display: none;
 }
@@ -341,6 +378,7 @@
    RESTORE BUTTONS
 ========================================= */
 
+/* Shared styling for buttons that restore collapsed panels. */
 .dashboard__restore {
   position: absolute;
   z-index: 40;
@@ -357,9 +395,9 @@
   border: 1px solid rgba(242, 205, 88, 0.5);
   border-radius: 6px;
 
-  background: rgba(23, 27, 34, 0.96);
+  background: var(--dashboard-panel, rgba(23, 27, 34, 0.96));
 
-  color: #f2cd58;
+  color: var(--dashboard-accent, #f2cd58);
 
   font-size: calc(12px * var(--dashboard-text-scale, 1));
   font-weight: 600;
@@ -375,13 +413,21 @@
     transform 150ms ease;
 }
 
+/* Highlight restore buttons on hover. */
 .dashboard__restore:hover {
   background: #292f39;
-  border-color: #f2cd58;
+  border-color: var(--dashboard-accent, #f2cd58);
+}
+
+/* Provide a visible keyboard focus indicator. */
+.dashboard__restore:focus-visible {
+  outline: 2px solid var(--dashboard-focus-color, #ffffff);
+  outline-offset: 3px;
 }
 
 /* PANEL A RESTORE — BOTTOM CENTRE */
 
+/* Centre the Panel A restore button along the bottom edge. */
 .dashboard__restore--a {
   bottom: 14px;
   left: 50%;
@@ -389,12 +435,14 @@
   transform: translateX(-50%);
 }
 
+/* Slightly raise the button on hover. */
 .dashboard__restore--a:hover {
   transform: translateX(-50%) translateY(-1px);
 }
 
 /* PANEL B RESTORE — RIGHT */
 
+/* Centre the Panel B restore button along the right edge. */
 .dashboard__restore--b {
   top: 50%;
   right: 12px;
@@ -402,10 +450,12 @@
   transform: translateY(-50%);
 }
 
+/* Slightly shift the button on hover. */
 .dashboard__restore--b:hover {
   transform: translateY(-50%) translateX(-1px);
 }
 
+/* Style the directional indicators inside restore buttons. */
 .dashboard__restore span {
   font-size: calc(18px * var(--dashboard-text-scale, 1));
   line-height: 12px;
@@ -415,17 +465,20 @@
    HIGH CONTRAST
 ========================================= */
 
+/* Improve restore button visibility in high-contrast mode. */
 html[data-dashboard-high-contrast='true'] .dashboard__restore {
   color: #ffffff;
   border: 2px solid #ffffff;
   background: #111318;
 }
 
+/* Maintain a clear hover state in high-contrast mode. */
 html[data-dashboard-high-contrast='true'] .dashboard__restore:hover {
   background: #303741;
   border-color: #ffffff;
 }
 
+/* Increase resize indicator contrast. */
 html[data-dashboard-high-contrast='true'] .dashboard__resize-handle--horizontal span,
 html[data-dashboard-high-contrast='true'] .dashboard__resize-handle--vertical span {
   background: #ffffff;
@@ -435,6 +488,7 @@ html[data-dashboard-high-contrast='true'] .dashboard__resize-handle--vertical sp
    COLOUR-BLIND FRIENDLY
 ========================================= */
 
+/* Strengthen restore button borders and text weight. */
 html[data-dashboard-colour-blind-friendly='true'] .dashboard__restore {
   border-width: 2px;
   font-weight: 700;
@@ -444,6 +498,7 @@ html[data-dashboard-colour-blind-friendly='true'] .dashboard__restore {
    REDUCED MOTION
 ========================================= */
 
+/* Disable dashboard transitions when reduced motion is enabled in Settings. */
 html[data-dashboard-reduce-animations='true'] .dashboard__map,
 html[data-dashboard-reduce-animations='true'] .dashboard .beacon-panel,
 html[data-dashboard-reduce-animations='true'] .dashboard__mission,
@@ -454,6 +509,7 @@ html[data-dashboard-reduce-animations='true'] .dashboard__restore {
   transition: none !important;
 }
 
+/* Respect the operating system's reduced-motion preference. */
 @media (prefers-reduced-motion: reduce) {
   .dashboard__map,
   .dashboard .beacon-panel,
@@ -470,6 +526,7 @@ html[data-dashboard-reduce-animations='true'] .dashboard__restore {
    RESPONSIVE
 ========================================= */
 
+/* Adjust studio panel proportions for narrower screens. */
 @media (max-width: 900px) {
   .dashboard--selected .dashboard__map {
     width: calc(100% - var(--studio-mission-width, 35%));
@@ -489,11 +546,13 @@ html[data-dashboard-reduce-animations='true'] .dashboard__restore {
     );
   }
 
+  /* Restore full map width when Mission Control is collapsed. */
   .dashboard--selected.dashboard--panel-b-collapsed
   .dashboard__map {
     width: 100% !important;
   }
 
+  /* Expand Telemetry across the available width. */
   .dashboard--selected.dashboard--panel-b-collapsed
   .dashboard__telemetry {
     left: var(--studio-beacon-width, 22%) !important;
