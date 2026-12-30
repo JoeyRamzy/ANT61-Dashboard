@@ -65,8 +65,6 @@ FRONTEND_URL=http://localhost:5173
 
 Replace `your_api_key_here` with a valid ANT61 API key.
 
-**Important:** Keep your `.env` file private and never commit it to GitHub. Anyone setting up the project must create their own `.env` file and provide their own API credentials.
-
 ### 2. Start the Backend
 
 Open a terminal at the project's root directory.
