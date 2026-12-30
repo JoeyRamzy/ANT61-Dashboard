@@ -294,10 +294,11 @@ describe('TelemetryPanel', () => {
 
       getMetricCard('BATTERY').within(() => {
         cy.contains('10.0%').should('be.visible');
-        cy.contains('Low battery').should('be.visible');
+        cy.contains('LOW BATTERY').should('be.visible');
+        cy.contains('Low battery').should('not.exist');
       });
 
-      expectTextCount('Low battery', 2);
+      expectTextCount('LOW BATTERY', 1);
     });
 
     it('does not display a low-battery warning while charging', () => {
@@ -312,6 +313,7 @@ describe('TelemetryPanel', () => {
       getMetricCard('BATTERY').within(() => {
         cy.contains('5.0%').should('be.visible');
         cy.contains('Charging').should('be.visible');
+        cy.contains('LOW BATTERY').should('not.exist');
         cy.contains('Low battery').should('not.exist');
       });
     });
@@ -326,9 +328,11 @@ describe('TelemetryPanel', () => {
 
       getMetricCard('SIGNAL QUALITY').within(() => {
         cy.contains('2/10').should('be.visible');
-        cy.contains('Poor signal').should('be.visible');
-        cy.contains('Poor signal quality').should('be.visible');
+        cy.contains('POOR SIGNAL QUALITY').should('be.visible');
+        cy.contains('Poor signal').should('not.exist');
       });
+
+      expectTextCount('POOR SIGNAL QUALITY', 1);
     });
 
     it('displays a high-latency warning at the threshold', () => {
@@ -341,9 +345,11 @@ describe('TelemetryPanel', () => {
 
       getMetricCard('LATENCY').within(() => {
         cy.contains('3000 ms').should('be.visible');
-        cy.contains('High latency').should('be.visible');
-        cy.contains('High communication delay').should('be.visible');
+        cy.contains('HIGH COMMUNICATION DELAY').should('be.visible');
+        cy.contains('High latency').should('not.exist');
       });
+
+      expectTextCount('HIGH COMMUNICATION DELAY', 1);
     });
 
     it('displays a failed CRC warning when validation fails', () => {
@@ -356,11 +362,13 @@ describe('TelemetryPanel', () => {
 
       getMetricCard('CRC VALIDATION').within(() => {
         cy.contains('Failed').should('be.visible');
-        cy.contains('Integrity check failed').should('be.visible');
+        cy.contains('INTEGRITY CHECK FAILED').should('be.visible');
       });
+
+      expectTextCount('INTEGRITY CHECK FAILED', 1);
     });
 
-    it('displays an out-of-range temperature warning for Beacon M', () => {
+    it('displays a high-temperature warning above the Beacon M maximum', () => {
       const telemetry = {
         ...telemetryFixture,
         temperature: 71,
@@ -368,8 +376,24 @@ describe('TelemetryPanel', () => {
 
       mountTelemetryPanel(telemetry);
 
-      cy.contains('Outside operating range').should('be.visible');
-      cy.contains('Outside documented limits').should('be.visible');
+      cy.contains('71.0 °C').should('be.visible');
+      cy.contains('TEMPERATURE TOO HIGH').should('be.visible');
+      cy.contains('Outside operating range').should('not.exist');
+      expectTextCount('TEMPERATURE TOO HIGH', 1);
+    });
+
+    it('displays a low-temperature warning below the Beacon M minimum', () => {
+      const telemetry = {
+        ...telemetryFixture,
+        temperature: -46,
+      };
+
+      mountTelemetryPanel(telemetry);
+
+      cy.contains('-46.0 °C').should('be.visible');
+      cy.contains('TEMPERATURE TOO LOW').should('be.visible');
+      cy.contains('Outside operating range').should('not.exist');
+      expectTextCount('TEMPERATURE TOO LOW', 1);
     });
 
     it('does not apply Beacon M temperature limits to other Beacon types', () => {
@@ -386,7 +410,8 @@ describe('TelemetryPanel', () => {
       mountTelemetryPanel(telemetry, beacon);
 
       cy.contains('Reading available').should('be.visible');
-      cy.contains('Outside documented limits').should('not.exist');
+      cy.contains('TEMPERATURE TOO HIGH').should('not.exist');
+      cy.contains('TEMPERATURE TOO LOW').should('not.exist');
     });
 
     it('accepts the minimum Beacon M operating temperature', () => {

@@ -312,8 +312,9 @@ describe('TelemetryPanel', () => {
       expect(battery.getByText('10.0%')).toBeInTheDocument();
 
       expect(
-        battery.getAllByText('Low battery'),
-      ).toHaveLength(2);
+        battery.getAllByText('LOW BATTERY'),
+      ).toHaveLength(1);
+      expect(battery.queryByText('Low battery')).not.toBeInTheDocument();
     });
 
     it('does not display a low-battery warning while charging', () => {
@@ -329,6 +330,7 @@ describe('TelemetryPanel', () => {
 
       expect(battery.getByText('5.0%')).toBeInTheDocument();
       expect(battery.getByText('Charging')).toBeInTheDocument();
+      expect(battery.queryByText('LOW BATTERY')).not.toBeInTheDocument();
       expect(battery.queryByText('Low battery')).not.toBeInTheDocument();
     });
 
@@ -343,8 +345,10 @@ describe('TelemetryPanel', () => {
       const signal = getMetricCard('SIGNAL QUALITY');
 
       expect(signal.getByText('2/10')).toBeInTheDocument();
-      expect(signal.getByText('Poor signal')).toBeInTheDocument();
-      expect(signal.getByText('Poor signal quality')).toBeInTheDocument();
+      expect(
+        signal.getAllByText('POOR SIGNAL QUALITY'),
+      ).toHaveLength(1);
+      expect(signal.queryByText('Poor signal')).not.toBeInTheDocument();
     });
 
     it('displays a high-latency warning at the threshold', () => {
@@ -358,10 +362,10 @@ describe('TelemetryPanel', () => {
       const latency = getMetricCard('LATENCY');
 
       expect(latency.getByText('3000 ms')).toBeInTheDocument();
-      expect(latency.getByText('High latency')).toBeInTheDocument();
       expect(
-        latency.getByText('High communication delay'),
-      ).toBeInTheDocument();
+        latency.getAllByText('HIGH COMMUNICATION DELAY'),
+      ).toHaveLength(1);
+      expect(latency.queryByText('High latency')).not.toBeInTheDocument();
     });
 
     it('displays a failed CRC warning when validation fails', () => {
@@ -376,11 +380,11 @@ describe('TelemetryPanel', () => {
 
       expect(crc.getByText('Failed')).toBeInTheDocument();
       expect(
-        crc.getByText('Integrity check failed'),
-      ).toBeInTheDocument();
+        crc.getAllByText('INTEGRITY CHECK FAILED'),
+      ).toHaveLength(1);
     });
 
-    it('displays an out-of-range temperature warning for Beacon M', () => {
+    it('displays a high-temperature warning above the Beacon M maximum', () => {
       const telemetry = {
         ...telemetryFixture,
         temperature: 71,
@@ -388,13 +392,30 @@ describe('TelemetryPanel', () => {
 
       renderTelemetryPanel(telemetry);
 
+      expect(screen.getByText('71.0 °C')).toBeInTheDocument();
       expect(
-        screen.getByText('Outside operating range'),
-      ).toBeInTheDocument();
+        screen.getAllByText('TEMPERATURE TOO HIGH'),
+      ).toHaveLength(1);
+      expect(
+        screen.queryByText('Outside operating range'),
+      ).not.toBeInTheDocument();
+    });
 
+    it('displays a low-temperature warning below the Beacon M minimum', () => {
+      const telemetry = {
+        ...telemetryFixture,
+        temperature: -46,
+      };
+
+      renderTelemetryPanel(telemetry);
+
+      expect(screen.getByText('-46.0 °C')).toBeInTheDocument();
       expect(
-        screen.getByText('Outside documented limits'),
-      ).toBeInTheDocument();
+        screen.getAllByText('TEMPERATURE TOO LOW'),
+      ).toHaveLength(1);
+      expect(
+        screen.queryByText('Outside operating range'),
+      ).not.toBeInTheDocument();
     });
 
     it('does not apply Beacon M temperature limits to other Beacon types', () => {
@@ -415,7 +436,10 @@ describe('TelemetryPanel', () => {
       ).toBeInTheDocument();
 
       expect(
-        screen.queryByText('Outside documented limits'),
+        screen.queryByText('TEMPERATURE TOO HIGH'),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByText('TEMPERATURE TOO LOW'),
       ).not.toBeInTheDocument();
     });
 
