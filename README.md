@@ -1,7 +1,7 @@
 # ANT61 Beacon Mission Control Dashboard
 
-Author: Joseph Mathew Ramirez
-Created At: 19/12/2026
+Author: Joseph Mathew Ramirez  
+Created At: 19/12/2026  
 Last Updated: 30/12/2026
 
 ## Overview
@@ -41,9 +41,33 @@ Before running the application, ensure you have installed:
 
 - [Node.js](https://nodejs.org/) and npm.
 - The project source code on your local machine.
-- The required API configuration and credentials, as provided for the internship task.
+- A valid ANT61 API key and the required environment configuration.
 
-### 1. Start the Backend
+### 1. Environment Configuration
+
+The backend requires an ANT61 API key to authenticate with the Beacon API.
+
+For security reasons, the actual `.env` file is excluded from this repository and is not committed to GitHub. An `.env.example` file is provided in the project root as a configuration template.
+
+Before starting the application:
+
+1. Navigate to the project's root directory.
+2. Create a copy of `.env.example`.
+3. Rename the copied file to `.env`.
+4. Open `.env` and provide your own ANT61 API key.
+
+The configuration should follow this format:
+
+```env
+ANT61_API_KEY=your_api_key_here
+FRONTEND_URL=http://localhost:5173
+```
+
+Replace `your_api_key_here` with a valid ANT61 API key.
+
+**Important:** Keep your `.env` file private and never commit it to GitHub. Anyone setting up the project must create their own `.env` file and provide their own API credentials.
+
+### 2. Start the Backend
 
 Open a terminal at the project's root directory.
 
@@ -53,15 +77,27 @@ Navigate to the backend folder:
 cd backend
 ```
 
+If this is the first time running the backend, install its dependencies:
+
+```bash
+npm install
+```
+
 Start the backend server:
 
 ```bash
 node server.js
 ```
 
+The backend will run at:
+
+```text
+http://localhost:3001
+```
+
 Keep this terminal running while using the application.
 
-### 2. Start the Frontend
+### 3. Start the Frontend
 
 Open a **separate terminal** at the project's root directory.
 
@@ -71,19 +107,21 @@ Navigate to the frontend folder:
 cd frontend
 ```
 
+If this is the first time running the frontend, install its dependencies:
+
+```bash
+npm install
+```
+
 Start the frontend development server:
 
 ```bash
 npm run dev
 ```
 
-If this is the first time running the frontend, install its dependencies first:
+Keep this terminal running while using the application.
 
-```bash
-npm install
-```
-
-### 3. Open the Dashboard
+### 4. Open the Dashboard
 
 Once both servers are running, the frontend terminal will display a local development URL, typically:
 
@@ -99,7 +137,9 @@ The dashboard should now be running and receiving data through the backend serve
 
 ## Notes
 
-- The backend and frontend must both be running for the application to work.
+- The backend and frontend must both be running for the dashboard to function correctly.
 - Closing either terminal will stop its respective server.
 - The frontend is served using Vite's development server.
-- The backend requires the appropriate API configuration and credentials to communicate with the Beacon API.
+- The backend communicates with the ANT61 Beacon API and provides data to the frontend.
+- The backend loads the `.env` file from the project root, so it does not need to be placed inside the `backend` folder.
+- API credentials should never be exposed through frontend environment variables or committed to the public repository.
