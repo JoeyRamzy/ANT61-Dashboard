@@ -26,8 +26,6 @@
   animation: telemetry-appear 500ms ease 150ms forwards !important;
 }
 
-/* Controls the initial panel appearance. */
-
 @keyframes telemetry-appear {
   to {
     opacity: 1;
@@ -316,8 +314,6 @@
   animation: none;
 }
 
-/* Animates the live telemetry indicator. */
-
 @keyframes telemetry-pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.4; }
@@ -528,8 +524,6 @@
    GENERIC WARNING STYLING
 ========================================= */
 
-/* Highlights abnormal data values. */
-
 .telemetry-panel__data-item--warning {
   padding: calc(10px * var(--dashboard-interface-scale, 1));
   background: rgba(220, 38, 38, 0.10);
@@ -545,8 +539,6 @@
   color: #FF7777 !important;
   font-weight: 900;
 }
-
-/* Reusable warning label displayed beneath affected readings. */
 
 .telemetry-panel__warning-label {
   display: inline-flex;
@@ -574,8 +566,6 @@
   flex-shrink: 0;
 }
 
-/* Highlights abnormal metric cards. */
-
 .telemetry-panel__metric-card--warning {
   background: rgba(220, 38, 38, 0.10);
   border: 1px solid rgba(248, 75, 75, 0.85);
@@ -583,14 +573,10 @@
   box-shadow: 0 0 12px rgba(220, 38, 38, 0.10);
 }
 
-/* Highlights the abnormal metric value. */
-
 .telemetry-panel__metric-value--warning {
   color: #FF7777 !important;
   font-weight: 900;
 }
-
-/* Keeps warning labels compact inside metric cards. */
 
 .telemetry-panel__metric-card .telemetry-panel__warning-label {
   margin-top: 2px;
@@ -881,8 +867,6 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel__signal-bar--active {
   background: #FFFFFF;
 }
 
-/* Preserve warning distinction in high contrast mode. */
-
 html[data-dashboard-high-contrast='true']
 .telemetry-panel__data-item--warning,
 html[data-dashboard-high-contrast='true']
@@ -910,8 +894,6 @@ html[data-dashboard-high-contrast='true'] .telemetry-panel__signal-bar {
    COLOUR-BLIND-FRIENDLY INDICATORS
 ========================================= */
 
-/* Adds symbols so status is not communicated by colour alone. */
-
 html[data-dashboard-colour-blind-friendly='true']
 .telemetry-panel__status--active::before,
 html[data-dashboard-colour-blind-friendly='true']
@@ -933,8 +915,6 @@ html[data-dashboard-colour-blind-friendly='true']
   content: "✕ ";
   font-weight: 900;
 }
-
-/* Warning symbols are already provided by the warning label. */
 
 html[data-dashboard-colour-blind-friendly='true']
 .telemetry-panel__status--neutral::before,
@@ -959,6 +939,117 @@ html[data-dashboard-colour-blind-friendly='true']
 html[data-dashboard-colour-blind-friendly='true']
 .telemetry-panel__section {
   border-width: 2px;
+}
+
+/* Metric statuses */
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__metric-status--normal::before,
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__temperature-status--within-range::before {
+  content: "✓ ";
+  font-weight: 900;
+}
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__metric-status--warning::before,
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__temperature-status--outside-range::before {
+  content: "⚠ ";
+  font-weight: 900;
+}
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__metric-status--unavailable::before,
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__temperature-status--unavailable::before {
+  content: "— ";
+  font-weight: 900;
+}
+
+/* Warning labels */
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__warning-label {
+  border-style: dashed;
+  border-width: 2px;
+}
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__metric-value--warning::before {
+  content: "! ";
+  font-weight: 900;
+}
+
+/* =========================================
+   COLOUR-BLIND MODE: BATTERY AND SIGNAL
+========================================= */
+
+/* Battery: normal readings */
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__progress-track {
+  background: #171B22;
+  border: 1px solid #FFFFFF;
+}
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__progress-fill {
+  background: #FFFFFF;
+  border: 1px solid #FFFFFF;
+}
+
+/* Battery: warning readings */
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__progress-fill--warning {
+  background: repeating-linear-gradient(
+    135deg,
+    #FFFFFF 0px,
+    #FFFFFF 3px,
+    #333333 3px,
+    #333333 6px
+  );
+  border: 1px solid #FFFFFF;
+}
+
+/* Signal: inactive bars */
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__signal-bar {
+  background: #252B35;
+  border: 1px solid #AEB6C2;
+}
+
+/* Signal: active bars */
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__signal-bar--active {
+  background: #FFFFFF;
+  border: 1px solid #FFFFFF;
+}
+
+/* Signal: warning bars */
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__signal-bar--warning {
+  background: repeating-linear-gradient(
+    135deg,
+    #FFFFFF 0px,
+    #FFFFFF 3px,
+    #333333 3px,
+    #333333 6px
+  );
+  border: 1px solid #FFFFFF;
+}
+
+/* Warning cards */
+
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__metric-card--warning,
+html[data-dashboard-colour-blind-friendly='true']
+.telemetry-panel__data-item--warning {
+  border: 2px dashed #FFFFFF;
 }
 
 /* =========================================
